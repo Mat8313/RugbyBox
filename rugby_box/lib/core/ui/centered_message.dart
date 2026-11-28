@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'app_colors.dart';
+import 'box_palette.dart';
 
-/// Un message centré, lisible sur fond sombre (liste vide, panne…).
+/// Un message centré, aux couleurs du thème (liste vide, panne…).
 class CenteredMessage extends StatelessWidget {
   const CenteredMessage(this.text, {super.key});
 
@@ -14,7 +14,7 @@ class CenteredMessage extends StatelessWidget {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: const TextStyle(color: AppColors.textSecondary, fontSize: 16),
+        style: TextStyle(color: BoxPalette.of(context).muted, fontSize: 16),
       ),
     );
   }

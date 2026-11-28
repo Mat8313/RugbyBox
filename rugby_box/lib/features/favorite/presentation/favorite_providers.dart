@@ -1,0 +1,42 @@
+import 'package:flutter/painting.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/domain/match.dart';
+import '../../../core/domain/standing_row.dart';
+import '../../../core/ui/club_colors.dart';
+import '../../fixtures/presentation/matches_notifier.dart';
+import '../../standings/presentation/standings_notifier.dart';
+import '../domain/favorite_match.dart';
+
+/// Id ESPN de l'équipe favorite. RC Toulon en attendant l'écran de réglages,
+/// qui remplacera cette valeur par celle lue sur la carte SD.
+final favoriteTeamIdProvider = Provider<String>((ref) => '25986');
+
+/// Le match du favori aujourd'hui (`null` s'il ne joue pas), avec l'état de
+/// chargement des matchs.
+///
+/// Un provider dérivé : il ne va rien chercher lui-même, il combine les
+/// matchs et le favori, et se recalcule dès que l'un des deux change.
+final favoriteMatchProvider = Provider<AsyncValue<Match?>>((ref) {
+  final teamId = ref.watch(favoriteTeamIdProvider);
+  return ref
+      .watch(matchesProvider)
+      .whenData((matches) => findFavoriteMatch(matches, teamId));
+});
+
+/// La ligne du favori au classement (`null` s'il n'y figure pas).
+final favoriteStandingProvider = Provider<AsyncValue<StandingRow?>>((ref) {
+  final teamId = ref.watch(favoriteTeamIdProvider);
+  return ref
+      .watch(standingsProvider)
+      .whenData(
+        (rows) => rows.where((row) => row.team.id == teamId).firstOrNull,
+      );
+});
+
+/// La couleur du favori (pour teinter les pages), `null` tant que le
+/// classement n'est pas chargé.
+final favoriteAccentProvider = Provider<Color?>((ref) {
+  final team = ref.watch(favoriteStandingProvider).value?.team;
+  return team == null ? null : clubAccent(team.shortName);
+});

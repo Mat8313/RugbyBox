@@ -1,10 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/domain/match.dart';
-import '../../../core/time/paris_time.dart';
 import '../../../core/ui/app_colors.dart';
+import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/centered_message.dart';
+import '../../../core/ui/club_badge.dart';
+import '../../../core/ui/match_labels.dart';
+import '../../favorite/presentation/favorite_providers.dart';
 import 'matches_notifier.dart';
 
 /// La liste des matchs du jour, avec chargement et erreur.
@@ -14,21 +19,22 @@ class MatchesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final matches = ref.watch(matchesProvider);
+    final favoriteId = ref.watch(favoriteTeamIdProvider);
+    final accent = ref.watch(favoriteAccentProvider) ?? AppColors.highlight;
 
     // Pas de `.when` : pendant un réessai, Riverpod 3 rend un `AsyncLoading`
     // qui porte l'erreur, et `.when` n'afficherait que la roue.
     return switch (matches) {
       // Liste vide : jour sans match (trêve, semaine sans journée). Sans ce
-      // cas, l'écran resterait noir et ferait croire à une panne.
+      // cas, l'écran resterait vide et ferait croire à une panne.
       AsyncValue(value: []) => const CenteredMessage(
         'Pas de match aujourd’hui.',
       ),
       // Des matchs, même anciens : on les montre (erreur douce).
-      AsyncValue(:final value?) => ListView.separated(
-        padding: EdgeInsets.zero,
-        itemCount: value.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 6),
-        itemBuilder: (_, i) => MatchTile(value[i]),
+      AsyncValue(:final value?) => _MatchList(
+        value,
+        favoriteId: favoriteId,
+        accent: accent,
       ),
       // Une panne prévue est relancée par `retryMatches`, pas un bug : on ne
       // promet un nouvel essai que s'il aura vraiment lieu.
@@ -38,108 +44,287 @@ class MatchesScreen extends ConsumerWidget {
                   'Nouvel essai dans 1 minute.'
             : 'Un problème est survenu.\nRedémarrez le boîtier.',
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => Center(
+        child: CircularProgressIndicator(color: BoxPalette.of(context).muted),
+      ),
     };
   }
 }
 
-/// Une carte de match : « RCT  28 - 10  VAN », avec en dessous l'état du
-/// match (« 2e mi-temps », « Terminé »…). Avant le coup d'envoi, l'heure de
-/// Paris prend la place du score.
+/// Les matchs, qui se partagent toute la hauteur : une journée de 4 matchs
+/// remplit l'écran autant qu'une journée de 7, sans laisser de vide en bas.
+///
+/// Les cartes ne grandissent pas au-delà d'une taille confortable ; s'il y
+/// a trop de matchs pour l'écran, la liste défile.
+class _MatchList extends StatelessWidget {
+  const _MatchList(
+    this.matches, {
+    required this.favoriteId,
+    required this.accent,
+  });
+
+  final List<Match> matches;
+  final String favoriteId;
+  final Color accent;
+
+  static const _gap = 8.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Étroit (portrait) : chaque match sur deux lignes, une par équipe.
+        final compact = constraints.maxWidth < 600;
+        final (minHeight, maxHeight) = compact ? (84.0, 118.0) : (46.0, 72.0);
+        final count = matches.length;
+        final share = (constraints.maxHeight - _gap * (count - 1)) / count;
+        final height = math.min(share, maxHeight);
+
+        Widget tile(Match match) => MatchTile(
+          match,
+          compact: compact,
+          highlightColor:
+              match.homeTeam.id == favoriteId || match.awayTeam.id == favoriteId
+              ? accent
+              : null,
+        );
+
+        if (height < minHeight) {
+          return ListView.separated(
+            padding: EdgeInsets.zero,
+            itemCount: count,
+            separatorBuilder: (_, _) => const SizedBox(height: _gap),
+            itemBuilder: (_, i) =>
+                SizedBox(height: minHeight, child: tile(matches[i])),
+          );
+        }
+        return Column(
+          children: [
+            for (final (i, match) in matches.indexed) ...[
+              if (i > 0) const SizedBox(height: _gap),
+              SizedBox(height: height, child: tile(match)),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Une carte de match.
+///
+/// Large : « [pastille] Toulon  7 – 10  Vannes [pastille] », état dessous.
+/// Compacte : une ligne par équipe avec son score, l'état à droite.
+/// Avant le coup d'envoi, l'heure de Paris prend la place du score.
 class MatchTile extends StatelessWidget {
-  const MatchTile(this.match, {super.key});
+  const MatchTile(
+    this.match, {
+    super.key,
+    this.compact = false,
+    this.highlightColor,
+  });
+
+  final Match match;
+  final bool compact;
+
+  /// Match du favori : fond teinté à ses couleurs. `null` pour les autres.
+  final Color? highlightColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    final tint =
+        highlightColor?.withValues(alpha: 0.16) ??
+        palette.line.withValues(alpha: palette.line.a * 0.6);
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: compact ? 10 : 6),
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: compact ? _CompactLayout(match) : _WideLayout(match),
+    );
+  }
+}
+
+class _WideLayout extends StatelessWidget {
+  const _WideLayout(this.match);
 
   final Match match;
 
   @override
   Widget build(BuildContext context) {
-    final homeScore = match.homeScore ?? 0;
-    final awayScore = match.awayScore ?? 0;
-    // Le perdant d'un match terminé passe en gris : on lit le résultat sans
-    // comparer les chiffres.
-    final isFinished = match.status == MatchStatus.finished;
-    final homeLost = isFinished && homeScore < awayScore;
-    final awayLost = isFinished && awayScore < homeScore;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceRaised,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: _TeamName(
-              match.homeTeam.shortName,
-              dimmed: homeLost,
-              align: TextAlign.right,
-            ),
-          ),
-          SizedBox(
-            width: 96,
+    return Row(
+      children: [
+        Expanded(child: _TeamLabel(match, home: true, align: TextAlign.right)),
+        // `FittedBox` : sur une journée chargée, les lignes sont basses et le
+        // score se réduit au lieu de déborder.
+        SizedBox(
+          width: 120,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              children: [_Score(match, fontSize: 22), _StatusLabel(match)],
+            ),
+          ),
+        ),
+        Expanded(child: _TeamLabel(match, home: false, align: TextAlign.left)),
+      ],
+    );
+  }
+}
+
+class _CompactLayout extends StatelessWidget {
+  const _CompactLayout(this.match);
+
+  final Match match;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _CompactTeamLine(match, home: true),
+              _CompactTeamLine(match, home: false),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        SizedBox(
+          width: 92,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  match.status.hasScore
-                      ? '$homeScore - $awayScore'
-                      : _formatTime(parisTime(match.kickoffUtc)),
-                  style: TextStyle(
-                    color: match.status.hasScore
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    fontFeatures: tabularFigures,
-                  ),
-                ),
+                if (!match.status.hasScore) _Score(match, fontSize: 20),
                 _StatusLabel(match),
               ],
             ),
           ),
-          Expanded(
-            child: _TeamName(
-              match.awayTeam.shortName,
-              dimmed: awayLost,
-              align: TextAlign.left,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
-  }
-
-  /// « 16:35 ».
-  static String _formatTime(DateTime time) {
-    String twoDigits(int n) => n.toString().padLeft(2, '0');
-    return '${twoDigits(time.hour)}:${twoDigits(time.minute)}';
   }
 }
 
-class _TeamName extends StatelessWidget {
-  const _TeamName(this.name, {required this.dimmed, required this.align});
+/// Pastille et nom complet, du côté du score.
+class _TeamLabel extends StatelessWidget {
+  const _TeamLabel(this.match, {required this.home, required this.align});
 
-  final String name;
-  final bool dimmed;
+  final Match match;
+  final bool home;
   final TextAlign align;
 
   @override
   Widget build(BuildContext context) {
+    final team = home ? match.homeTeam : match.awayTeam;
+    final name = Flexible(
+      child: Text(
+        team.name,
+        textAlign: align,
+        overflow: TextOverflow.ellipsis,
+        style: _teamStyle(context, match, home: home, fontSize: 16),
+      ),
+    );
+    const gap = SizedBox(width: 10);
+    final badge = ClubBadge(team, size: 30);
+
+    return Row(
+      mainAxisAlignment: home ? MainAxisAlignment.end : MainAxisAlignment.start,
+      children: home ? [name, gap, badge] : [badge, gap, name],
+    );
+  }
+}
+
+/// Portrait : pastille, nom complet, score à droite.
+class _CompactTeamLine extends StatelessWidget {
+  const _CompactTeamLine(this.match, {required this.home});
+
+  final Match match;
+  final bool home;
+
+  @override
+  Widget build(BuildContext context) {
+    final team = home ? match.homeTeam : match.awayTeam;
+    final score = home ? match.homeScore : match.awayScore;
+    final style = _teamStyle(context, match, home: home, fontSize: 17);
+
+    return Row(
+      children: [
+        ClubBadge(team, size: 30),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(team.name, overflow: TextOverflow.ellipsis, style: style),
+        ),
+        if (match.status.hasScore)
+          Text(
+            '${score ?? 0}',
+            style: style.copyWith(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              fontFeatures: tabularFigures,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Le perdant d'un match terminé passe en retrait : on lit le résultat sans
+/// comparer les chiffres.
+TextStyle _teamStyle(
+  BuildContext context,
+  Match match, {
+  required bool home,
+  required double fontSize,
+}) {
+  final palette = BoxPalette.of(context);
+  final score = (home ? match.homeScore : match.awayScore) ?? 0;
+  final other = (home ? match.awayScore : match.homeScore) ?? 0;
+  final lost = match.status == MatchStatus.finished && score < other;
+
+  return TextStyle(
+    color: lost ? palette.muted : palette.foreground,
+    fontSize: fontSize,
+    fontWeight: lost ? FontWeight.w500 : FontWeight.w600,
+  );
+}
+
+/// « 7 – 10 », ou « 21:00 » avant le coup d'envoi.
+class _Score extends StatelessWidget {
+  const _Score(this.match, {required this.fontSize});
+
+  final Match match;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    final hasScore = match.status.hasScore;
+
     return Text(
-      name,
-      textAlign: align,
-      overflow: TextOverflow.ellipsis,
+      hasScore
+          ? '${match.homeScore ?? 0} – ${match.awayScore ?? 0}'
+          : kickoffLabel(match),
       style: TextStyle(
-        color: dimmed ? AppColors.textMuted : AppColors.textPrimary,
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
+        color: hasScore ? palette.foreground : palette.muted,
+        fontSize: fontSize,
+        fontWeight: FontWeight.w700,
+        fontFeatures: tabularFigures,
       ),
     );
   }
 }
 
-/// La petite ligne sous le score. En direct : un point rouge et la phase.
+/// La petite ligne d'état. En direct : un point et la phase, en rouge.
 class _StatusLabel extends StatelessWidget {
   const _StatusLabel(this.match);
 
@@ -147,19 +332,9 @@ class _StatusLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
     final isLive = match.status == MatchStatus.inProgress;
-    final label = switch (match.status) {
-      MatchStatus.planned => 'À venir',
-      MatchStatus.inProgress => switch (match.phase) {
-        MatchPhase.firstHalf => '1re mi-temps',
-        MatchPhase.halftime => 'Mi-temps',
-        MatchPhase.secondHalf => '2e mi-temps',
-        null => 'En direct',
-      },
-      MatchStatus.finished => 'Terminé',
-      MatchStatus.postponed => 'Reporté',
-      MatchStatus.canceled => 'Annulé',
-    };
+    final label = matchStatusLabel(match);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -168,19 +343,19 @@ class _StatusLabel extends StatelessWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: const BoxDecoration(
-              color: AppColors.highlight,
+            decoration: BoxDecoration(
+              color: palette.live,
               shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 5),
         ],
         Text(
           label,
           style: TextStyle(
-            color: isLive ? AppColors.highlight : AppColors.textSecondary,
-            fontSize: 11,
-            fontWeight: isLive ? FontWeight.w600 : FontWeight.normal,
+            color: isLive ? palette.live : palette.muted,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ],

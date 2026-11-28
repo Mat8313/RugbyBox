@@ -15,7 +15,7 @@ class const AssetEspnDataSource({
   required final AssetBundle bundle,
 }) implements EspnDataSource {
   static const _folder = 'assets/mock/espn';
-  static const _scoreboardFile = 'scoreboard_top14_2026-09-26.json';
+  static const _scoreboardFile = 'scoreboard_top14_2026-09-26_17-45.json';
   static const _standingsFile = 'standings_top14_2027.json';
 
   @override

@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/domain/standing_row.dart';
 import '../../../core/ui/app_colors.dart';
+import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/centered_message.dart';
+import '../../../core/ui/club_badge.dart';
+import '../../favorite/presentation/favorite_providers.dart';
 import 'standings_notifier.dart';
-
-/// Équipe mise en avant, en attendant le réglage « équipe favorite ».
-const highlightedTeamId = '25986'; // RC Toulon
 
 /// Le classement : rang, équipe, matchs joués, différence, points.
 class StandingsScreen extends ConsumerWidget {
@@ -16,6 +16,8 @@ class StandingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final standings = ref.watch(standingsProvider);
+    final favoriteId = ref.watch(favoriteTeamIdProvider);
+    final accent = ref.watch(favoriteAccentProvider) ?? AppColors.highlight;
 
     // Même ordre que l'écran des matchs (pas de `.when`) : valeur d'abord,
     // même ancienne, puis erreur, puis roue.
@@ -23,88 +25,157 @@ class StandingsScreen extends ConsumerWidget {
       AsyncValue(value: []) => const CenteredMessage(
         'Classement pas encore publié.',
       ),
-      AsyncValue(:final value?) => _StandingsTable(value),
+      AsyncValue(:final value?) => _StandingsTable(
+        value,
+        favoriteId: favoriteId,
+        accent: accent,
+      ),
       AsyncValue(:final error?) => CenteredMessage(
         error is Exception
             ? 'Classement indisponible pour le moment.\n'
                   'Nouvel essai dans 1 minute.'
             : 'Un problème est survenu.\nRedémarrez le boîtier.',
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => Center(
+        child: CircularProgressIndicator(color: BoxPalette.of(context).muted),
+      ),
     };
   }
 }
 
-/// L'en-tête (avec la saison réellement affichée) et les lignes.
-///
-/// Chaque ligne est un `Expanded` : la hauteur disponible est partagée en
-/// parts égales, et le classement entier tient sans défiler, en paysage
-/// comme en portrait.
+/// Le tableau entier, sans défilement : en paysage, deux colonnes de 7 ; en
+/// portrait, une seule colonne de 14. Chaque ligne est un `Expanded` : la
+/// hauteur disponible est partagée en parts égales.
 class _StandingsTable extends StatelessWidget {
-  const _StandingsTable(this.rows);
+  const _StandingsTable(
+    this.rows, {
+    required this.favoriteId,
+    required this.accent,
+  });
 
   final List<StandingRow> rows;
+  final String favoriteId;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
     // La saison vient des lignes : en août, c'est celle d'avant (repli), et
     // l'écran le dit au lieu de faire passer l'ancien classement pour neuf.
     final season = rows.first.season;
+    final seasonLabel = 'Saison ${season - 1}-${season % 100}';
 
-    return Column(
+    Widget column(List<StandingRow> part, String title) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _RowLayout(
-          rank: '',
-          team: 'Saison ${season - 1}-${season % 100}',
-          played: 'J',
-          difference: 'Diff',
-          points: 'Pts',
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
-        ),
-        const SizedBox(height: 2),
-        for (final row in rows) Expanded(child: StandingTile(row)),
+        _Header(title),
+        for (final row in part)
+          Expanded(
+            child: StandingTile(
+              row,
+              highlightColor: row.team.id == favoriteId ? accent : null,
+            ),
+          ),
       ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 700) return column(rows, seasonLabel);
+
+        final half = (rows.length + 1) ~/ 2;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: column(rows.sublist(0, half), seasonLabel)),
+            const SizedBox(width: 20),
+            Expanded(child: column(rows.sublist(half), '')),
+          ],
+        );
+      },
     );
   }
 }
 
-/// Une ligne du classement : « ▌1  RC Toulon  10  +45  47 ».
-class StandingTile extends StatelessWidget {
-  const StandingTile(this.row, {super.key});
+/// L'en-tête des colonnes, aligné sur les lignes.
+class _Header extends StatelessWidget {
+  const _Header(this.title);
 
-  final StandingRow row;
+  final String title;
 
   @override
   Widget build(BuildContext context) {
-    final isHighlighted = row.team.id == highlightedTeamId;
+    final palette = BoxPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(left: 3, bottom: 4),
+      child: _RowLayout(
+        rank: '',
+        badge: const SizedBox(width: 24),
+        team: title,
+        played: 'J',
+        difference: 'Diff',
+        points: 'Pts',
+        style: TextStyle(
+          color: palette.muted,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}
+
+/// Une ligne du classement : « ▌1 [pastille] RC Toulon  10  +45  47 ».
+class StandingTile extends StatelessWidget {
+  const StandingTile(this.row, {super.key, this.highlightColor});
+
+  final StandingRow row;
+
+  /// Ligne du favori : fond teinté à ses couleurs. `null` pour les autres.
+  final Color? highlightColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
     final difference = row.pointsDifference;
     final zone = _zoneColor(row.rank);
+    final isFavorite = highlightColor != null;
 
     return Container(
       decoration: BoxDecoration(
-        color: isHighlighted
-            ? AppColors.highlight.withValues(alpha: 0.25)
-            : null,
-        borderRadius: BorderRadius.circular(4),
-        // Liseré de zone à gauche : qualifiés, barragiste, relégué.
-        border: Border(
-          left: BorderSide(color: zone ?? Colors.transparent, width: 3),
-        ),
+        color: highlightColor?.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(8),
       ),
-      alignment: Alignment.center,
-      child: _RowLayout(
-        rank: '${row.rank}',
-        team: row.team.name,
-        played: '${row.played}',
-        // Signe explicite : « +12 » se lit mieux que « 12 » à côté de « -8 ».
-        difference: difference > 0 ? '+$difference' : '$difference',
-        points: '${row.points}',
-        style: TextStyle(
-          color: AppColors.textPrimary,
-          fontSize: 15,
-          fontWeight: isHighlighted ? FontWeight.bold : FontWeight.normal,
-        ),
+      child: Row(
+        children: [
+          // Barre de zone à gauche : qualifiés, barragiste, relégué. Une
+          // vraie barre plutôt qu'une bordure : une bordure d'un seul côté
+          // sur un coin arrondi dessine un contour sur toute la ligne.
+          Container(
+            width: 3,
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            decoration: BoxDecoration(
+              color: zone,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          Expanded(
+            child: _RowLayout(
+              rank: '${row.rank}',
+              badge: ClubBadge(row.team, size: 24),
+              team: row.team.name,
+              played: '${row.played}',
+              // Signe explicite : « +12 » se lit mieux que « 12 » à côté de
+              // « -8 ».
+              difference: difference > 0 ? '+$difference' : '$difference',
+              points: '${row.points}',
+              style: TextStyle(
+                color: palette.foreground,
+                fontSize: 15,
+                fontWeight: isFavorite ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -126,6 +197,7 @@ class StandingTile extends StatelessWidget {
 class _RowLayout extends StatelessWidget {
   const _RowLayout({
     required this.rank,
+    required this.badge,
     required this.team,
     required this.played,
     required this.difference,
@@ -134,6 +206,7 @@ class _RowLayout extends StatelessWidget {
   });
 
   final String rank;
+  final Widget badge;
   final String team;
   final String played;
   final String difference;
@@ -142,9 +215,10 @@ class _RowLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
     final numbers = style.copyWith(fontFeatures: tabularFigures);
     // Matchs joués et différence en retrait : l'œil va d'abord aux points.
-    final secondary = numbers.copyWith(color: AppColors.textSecondary);
+    final secondary = numbers.copyWith(color: palette.muted);
 
     Widget cell(String text, double width, TextStyle style) => SizedBox(
       width: width,
@@ -155,14 +229,16 @@ class _RowLayout extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
         children: [
-          cell(rank, 22, numbers),
-          const SizedBox(width: 12),
+          cell(rank, 22, secondary),
+          const SizedBox(width: 10),
+          badge,
+          const SizedBox(width: 10),
           Expanded(
             child: Text(team, overflow: TextOverflow.ellipsis, style: style),
           ),
-          cell(played, 28, secondary),
-          cell(difference, 48, secondary),
-          cell(points, 40, numbers.copyWith(fontWeight: FontWeight.bold)),
+          cell(played, 26, secondary),
+          cell(difference, 46, secondary),
+          cell(points, 38, numbers.copyWith(fontWeight: FontWeight.w800)),
         ],
       ),
     );
