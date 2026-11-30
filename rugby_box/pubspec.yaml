@@ -30,3 +30,21 @@ flutter:
   # Réponses ESPN enregistrées, servies en mode « données fictives ».
   assets:
     - assets/mock/espn/
+
+  # Police embarquée : même rendu sur Windows, le web et le Pi, où Linux se
+  # rabattait sinon sur DejaVu Sans, plus large. Licence : OFL (OFL.txt).
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter/Inter-ExtraLight.ttf
+          weight: 200
+        - asset: assets/fonts/inter/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/inter/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/inter/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/inter/Inter-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/inter/Inter-ExtraBold.ttf
+          weight: 800

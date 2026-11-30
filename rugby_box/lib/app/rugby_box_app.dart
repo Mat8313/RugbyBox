@@ -33,6 +33,7 @@ class RugbyBoxApp extends ConsumerWidget {
       themeAnimationDuration: const Duration(milliseconds: 700),
       theme: ThemeData(
         brightness: brightness,
+        fontFamily: 'Inter',
         scaffoldBackgroundColor: palette.background,
         colorScheme: isDark
             ? const ColorScheme.dark(

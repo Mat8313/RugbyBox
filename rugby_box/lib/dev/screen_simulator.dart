@@ -8,8 +8,9 @@ import '../app/day_night.dart';
 /// passer du jour à la nuit. Développement uniquement.
 ///
 /// Taille par défaut : le Touch Display 2 (1280×720) avec un
-/// `devicePixelRatio` de 1,5 (option `--pixelratio` de flutter-pi), soit
-/// 853×480 pixels logiques.
+/// `devicePixelRatio` de 1,5 (option `--pixel-ratio 1.5` de flutter-pi),
+/// soit 853×480 pixels logiques. Sans cette option, flutter-pi choisit son
+/// propre ratio et le rendu ne correspond plus.
 class ScreenSimulator extends ConsumerStatefulWidget {
   const ScreenSimulator({
     super.key,
