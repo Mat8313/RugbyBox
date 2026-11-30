@@ -179,20 +179,30 @@ class _PortraitLayout extends StatelessWidget {
         children: [
           _Header(match),
           Expanded(
+            // Écran plus petit que prévu (autre `--pixel-ratio`) : le bloc
+            // rapetisse au lieu de déborder sur l'en-tête et les tuiles.
             child: match == null
                 ? _NoMatch(favorite)
-                : Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _TeamLine(match, home: true),
-                      const SizedBox(height: 4),
-                      _TeamLine(match, home: false),
-                      if (!match.status.hasScore) ...[
-                        const SizedBox(height: 28),
-                        SizedBox(height: 170, child: _BigScore(match)),
-                      ],
-                    ],
+                : LayoutBuilder(
+                    builder: (context, constraints) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(
+                        width: constraints.maxWidth,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _TeamLine(match, home: true),
+                            const SizedBox(height: 4),
+                            _TeamLine(match, home: false),
+                            if (!match.status.hasScore) ...[
+                              const SizedBox(height: 28),
+                              SizedBox(height: 170, child: _BigScore(match)),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
           ),
           SizedBox(height: 112, child: _TileRow(tiles.sublist(0, 2))),
@@ -232,13 +242,21 @@ class _Header extends StatelessWidget {
           _PulsingDot(color: palette.live),
           const SizedBox(width: 8),
         ],
-        Text(
-          _statusLabel(match).toUpperCase(),
-          style: TextStyle(
-            color: isLive ? palette.live : palette.muted,
-            fontSize: 13,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1,
+        // Écran étroit : « PAS DE MATCH AUJOURD’HUI » rapetisse au lieu de
+        // déborder.
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              _statusLabel(match).toUpperCase(),
+              style: TextStyle(
+                color: isLive ? palette.live : palette.muted,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1,
+              ),
+            ),
           ),
         ),
       ],
@@ -329,8 +347,10 @@ class _TeamColumn extends StatelessWidget {
   }
 }
 
-/// Portrait : pastille, nom complet, et score à droite. Le perdant (au
-/// score du moment) passe en retrait.
+/// Portrait : pastille, nom complet, et score à droite.
+///
+/// Les deux scores ont la même couleur : un score pâli, en grand et sur la
+/// lueur du direct, se lisait comme un filigrane.
 class _TeamLine extends StatelessWidget {
   const _TeamLine(this.match, {required this.home});
 
@@ -339,11 +359,15 @@ class _TeamLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => _build(context, constraints.maxWidth),
+    );
+  }
+
+  Widget _build(BuildContext context, double maxWidth) {
     final palette = BoxPalette.of(context);
     final team = home ? match.homeTeam : match.awayTeam;
     final score = home ? match.homeScore : match.awayScore;
-    final other = home ? match.awayScore : match.homeScore;
-    final isBehind = match.status.hasScore && (score ?? 0) < (other ?? 0);
 
     return Row(
       children: [
@@ -362,19 +386,18 @@ class _TeamLine extends StatelessWidget {
             ),
           ),
         ),
-        // Largeur plafonnée : un score à 3 chiffres se réduit au lieu de
-        // pousser le nom hors de l'écran.
+        // Largeur plafonnée à la moitié de la ligne : un score à 3 chiffres,
+        // ou un écran plus étroit, réduit le score au lieu d'écraser le nom
+        // jusqu'à le faire disparaître.
         if (match.status.hasScore)
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 240),
+            constraints: BoxConstraints(maxWidth: maxWidth / 2),
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
                 '${score ?? 0}',
                 style: TextStyle(
-                  color: palette.foreground.withValues(
-                    alpha: isBehind ? 0.38 : 1,
-                  ),
+                  color: palette.foreground,
                   fontSize: 190,
                   fontWeight: FontWeight.w200,
                   letterSpacing: -6,

@@ -183,6 +183,10 @@ class _CompactLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(builder: _build);
+  }
+
+  Widget _build(BuildContext context, BoxConstraints constraints) {
     return Row(
       children: [
         Expanded(
@@ -195,8 +199,11 @@ class _CompactLayout extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
+        // Même largeur pour toutes les cartes (les scores restent alignés),
+        // mais proportionnelle : sur un écran étroit, l'état rapetisse et
+        // le nom de l'équipe garde sa place.
         SizedBox(
-          width: 92,
+          width: math.min(92, constraints.maxWidth * 0.24),
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerRight,

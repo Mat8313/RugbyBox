@@ -7,32 +7,40 @@ import '../app/day_night.dart';
 /// l'échelle de la fenêtre du PC, avec des boutons pour le faire pivoter et
 /// passer du jour à la nuit. Développement uniquement.
 ///
-/// Taille par défaut : le Touch Display 2 (1280×720) avec un
+/// L'écran : le Touch Display 2 (1280×720 pixels physiques). Par défaut,
 /// `devicePixelRatio` de 1,5 (option `--pixel-ratio 1.5` de flutter-pi),
 /// soit 853×480 pixels logiques. Sans cette option, flutter-pi choisit son
-/// propre ratio et le rendu ne correspond plus.
+/// propre ratio et le rendu ne correspond plus : le bouton « Ratio » montre
+/// l'app à d'autres ratios, pour vérifier qu'elle tient sur un écran plus
+/// petit ou plus grand.
 class ScreenSimulator extends ConsumerStatefulWidget {
   const ScreenSimulator({
     super.key,
     required this.child,
-    this.landscapeSize = const Size(853, 480),
+    this.physicalSize = const Size(1280, 720),
   });
 
   final Widget child;
-  final Size landscapeSize;
+
+  /// Taille de l'écran en paysage, en pixels physiques.
+  final Size physicalSize;
 
   @override
   ConsumerState<ScreenSimulator> createState() => _ScreenSimulatorState();
 }
 
 class _ScreenSimulatorState extends ConsumerState<ScreenSimulator> {
+  /// Le premier est celui du boîtier.
+  static const _ratios = [1.5, 2.0, 1.0];
+
   bool _isLandscape = true;
+  int _ratioIndex = 0;
 
   @override
   Widget build(BuildContext context) {
-    final size = _isLandscape
-        ? widget.landscapeSize
-        : widget.landscapeSize.flipped;
+    final ratio = _ratios[_ratioIndex];
+    final landscape = widget.physicalSize / ratio;
+    final size = _isLandscape ? landscape : landscape.flipped;
     final isNight = ref.watch(brightnessProvider) == Brightness.dark;
 
     // Hors de `MaterialApp` : pas de thème ni de sens d'écriture, on les
@@ -67,6 +75,13 @@ class _ScreenSimulatorState extends ConsumerState<ScreenSimulator> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
+                  _SimulatorButton(
+                    label: 'Ratio $ratio',
+                    onTap: () => setState(
+                      () => _ratioIndex = (_ratioIndex + 1) % _ratios.length,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   _SimulatorButton(
                     label: isNight ? '☀ Jour' : '☾ Nuit',
                     onTap: () => ref.read(brightnessProvider.notifier).toggle(),

@@ -122,10 +122,20 @@ void main() {
     expect(find.textContaining('Nouvel essai'), findsOneWidget);
   });
 
-  // Un débordement ferait échouer le test.
+  testWidgets('Portrait étroit : le score n’écrase pas le nom', (tester) async {
+    // Écran du Pi lancé avec `--pixel-ratio 2` au lieu de 1,5.
+    await _pumpPage(tester, match: _live, size: const Size(360, 640));
+
+    expect(tester.getSize(find.text('RC VANNES')).width, greaterThan(40));
+  });
+
+  // Un débordement ferait échouer le test. Les deux dernières tailles :
+  // l'écran du Pi au ratio 2 (plus petit que prévu).
   for (final (name, size) in [
     ('paysage', const Size(853, 480)),
     ('portrait', const Size(480, 853)),
+    ('paysage étroit', const Size(640, 360)),
+    ('portrait étroit', const Size(360, 640)),
   ]) {
     for (final (state, match) in [
       ('en direct', _live),

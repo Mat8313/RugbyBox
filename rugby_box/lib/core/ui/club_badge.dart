@@ -22,6 +22,9 @@ class ClubBadge extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
+      // Le sigle remplit la largeur utile du rond, quelle que soit sa
+      // longueur : « RCT » et « USAP » restent lisibles même à 24 px.
+      padding: EdgeInsets.symmetric(horizontal: size * 0.14),
       decoration: BoxDecoration(
         color: colors.primary,
         shape: BoxShape.circle,
@@ -29,13 +32,16 @@ class ClubBadge extends StatelessWidget {
         // disparaît pas dans le noir.
         border: isDark ? Border.all(color: const Color(0x38FFFFFF)) : null,
       ),
-      child: Text(
-        team.shortName,
-        style: TextStyle(
-          color: colors.onPrimary,
-          fontSize: size * 0.27,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.3,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          team.shortName,
+          style: TextStyle(
+            color: colors.onPrimary,
+            fontSize: size * 0.4,
+            fontWeight: FontWeight.w800,
+            height: 1,
+          ),
         ),
       ),
     );
