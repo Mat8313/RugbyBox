@@ -1,0 +1,21 @@
+# Un passage de mise à jour, lancé par rugbybox-updater.timer.
+# Installé par install.sh. Journal : journalctl -u rugbybox-updater
+# À la main : sudo systemctl start rugbybox-updater
+
+[Unit]
+Description=RugbyBox, mise à jour depuis les releases GitHub
+# Il faut le réseau, et une heure juste pour vérifier le certificat HTTPS.
+Wants=network-online.target
+After=network-online.target time-sync.target
+
+[Service]
+Type=oneshot
+# root : relancer rugbybox.service et écrire dans /opt/rugbybox.
+User=root
+# /var/lib/rugbybox-updater : les versions qui n'ont pas démarré.
+StateDirectory=rugbybox-updater
+ExecStart=/opt/rugbybox/updater/rugbybox-updater
+# Le dépôt peut se changer ici, sans recompiler :
+# Environment=RUGBYBOX_REPOSITORY=Mat8313/RugbyBox
+# Téléchargement + 90 s d'attente du signal de vie, deux fois au pire.
+TimeoutStartSec=15min

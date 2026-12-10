@@ -1,3 +1,4 @@
 # Fichiers lancés ou lus sur le Pi : fins de ligne Unix, même depuis Windows.
 *.sh text eol=lf
 *.service text eol=lf
+*.timer text eol=lf

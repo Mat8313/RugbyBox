@@ -22,10 +22,30 @@ chmod 644 /etc/systemd/system/rugbybox.service
 systemctl daemon-reload
 systemctl enable rugbybox.service
 
-# 3. La synchro NTP (l'app attend son fichier « synchronized »).
+# 3. Les mises à jour automatiques : l'updater et son timer de 4 h.
+#    Binaire posé à côté de ce script (compilé sur le PC), sinon celui de
+#    la dernière release GitHub.
+install -d -o root -g root /opt/rugbybox/updater
+updater=/opt/rugbybox/updater/rugbybox-updater
+if [ -f "$here/rugbybox-updater" ]; then
+  install -m 755 "$here/rugbybox-updater" "$updater"
+else
+  curl -fsSL -o "$updater.tmp" \
+    https://github.com/Mat8313/RugbyBox/releases/latest/download/rugbybox-updater-arm64
+  chmod 755 "$updater.tmp"
+  mv "$updater.tmp" "$updater"
+fi
+for unit in rugbybox-updater.service rugbybox-updater.timer; do
+  tr -d '\r' < "$here/$unit" > "/etc/systemd/system/$unit"
+  chmod 644 "/etc/systemd/system/$unit"
+done
+systemctl daemon-reload
+systemctl enable --now rugbybox-updater.timer
+
+# 4. La synchro NTP (l'app attend son fichier « synchronized »).
 systemctl enable --now systemd-timesyncd.service
 
-# 4. Démarrage silencieux : pas de texte de démarrage, pas de curseur sur
+# 5. Démarrage silencieux : pas de texte de démarrage, pas de curseur sur
 #    l'écran. On ne touche cmdline.txt qu'une fois (marqueur « quiet »).
 cmdline=/boot/firmware/cmdline.txt
 if [ -f "$cmdline" ] && ! grep -q 'quiet' "$cmdline"; then

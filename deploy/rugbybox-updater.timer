@@ -1,0 +1,15 @@
+# Cherche une nouvelle version chaque nuit, loin des matchs.
+# Installé par install.sh. Prochain passage : systemctl list-timers
+
+[Unit]
+Description=RugbyBox, mise à jour chaque nuit
+
+[Timer]
+OnCalendar=*-*-* 04:00
+# Étale les box dans la demi-heure (si un jour il y en a plusieurs).
+RandomizedDelaySec=30min
+# Box éteinte à 4 h : le passage a lieu au démarrage suivant.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

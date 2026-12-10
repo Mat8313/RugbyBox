@@ -6,6 +6,7 @@
 | `run.sh` | Copié dans chaque version : lance flutter-pi avec les bonnes options (`--pixel-ratio 1.5 -r 90`). |
 | `install.sh` | À lancer **une fois** sur le Pi (`sudo`) : dossiers, service, synchro NTP, démarrage silencieux. |
 | `deploy.ps1` | Depuis le PC : construit, copie une nouvelle version, bascule, relance. `-Rollback` revient à la précédente. |
+| `rugbybox-updater.service` / `.timer` | Mise à jour automatique chaque nuit vers 4 h depuis les releases GitHub (programme dans `updater/`). |
 
 ## Organisation sur le Pi
 
@@ -15,16 +16,25 @@
 └── releases/
     ├── 20261208-…/   (les 3 dernières versions sont gardées)
     └── 20261210-…/   app.so, libflutter_engine.so, icudtl.dat, run.sh…
+/opt/rugbybox/updater/rugbybox-updater   (programme de mise à jour)
 /var/lib/rugbybox/
 ├── reglages.json                 (favori, orientation)
-└── classement_270559_2027.json   (dernier classement valide)
+├── classement_270559_2027.json   (dernier classement valide)
+└── heartbeat.json                (signal de vie, écrit au premier affichage)
+/var/lib/rugbybox-updater/
+└── mauvaises_versions.txt        (versions qui n'ont pas démarré)
 ```
 
 ## Première installation
 
 Depuis `RugbyBox/` sur le PC :
 
+Tant qu'aucune release n'existe sur GitHub, l'updater est compilé sur le
+PC et posé à côté de `install.sh` (sinon `install.sh` télécharge celui de
+la dernière release) :
+
 ```powershell
+cd updater; dart compile exe --target-os linux --target-arch arm64 bin/rugbybox_updater.dart -o ../deploy/rugbybox-updater; cd ..
 scp -r deploy rugby@rugbybox.local:~/deploy
 ssh rugby@rugbybox.local "sudo sh ~/deploy/install.sh"
 .\deploy\deploy.ps1
@@ -43,3 +53,34 @@ ssh rugby@rugbybox.local "journalctl -u rugbybox -f"   # le journal
 
 Un **appui long** n'importe où sur l'écran ouvre les réglages (équipe
 favorite, sens de la box). Ils sont gardés dans `/var/lib/rugbybox/reglages.json`.
+
+## Mises à jour automatiques (OTA)
+
+Publier une version, depuis `RugbyBox/` :
+
+```powershell
+git tag v2026.12.11
+git push RugbyBox v2026.12.11
+```
+
+GitHub Actions (`.github/workflows/release.yml`) lance les tests, construit
+l'app pour le Pi et l'updater, et publie une release avec
+`rugbybox-arm64.tar.gz` et son empreinte SHA-256. La nuit suivante, chaque
+box :
+
+1. lit la dernière release (`api.github.com`, sans jeton) ; rien à faire si
+   c'est déjà la version active ;
+2. télécharge l'archive, vérifie l'empreinte, la déballe dans
+   `releases/<tag>` à côté de la version active ;
+3. bascule `current` d'un seul coup et relance l'app ;
+4. attend le signal de vie (`heartbeat.json`) 90 s. Sans lui : retour à la
+   version précédente, et ce tag n'est plus jamais retenté.
+
+```powershell
+ssh rugby@rugbybox.local "systemctl list-timers rugbybox-updater"   # prochain passage
+ssh rugby@rugbybox.local "sudo systemctl start rugbybox-updater"    # tout de suite
+ssh rugby@rugbybox.local "journalctl -u rugbybox-updater"           # ce qu'il a fait
+```
+
+`deploy.ps1` reste utilisable à côté : l'updater remplacera sa version par
+la dernière release la nuit suivante (son nom de dossier n'est pas un tag).

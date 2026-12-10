@@ -1,0 +1,69 @@
+# Publie une version pour les box : pousser un tag « v… » suffit.
+#   git tag v2026.12.11 && git push RugbyBox v2026.12.11
+# La release porte l'archive de l'app (rugbybox-arm64.tar.gz), son
+# empreinte, et l'updater. Chaque box l'installe la nuit suivante.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.4
+          cache: true
+
+      - name: Tests de l'app
+        working-directory: rugby_box
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Tests de l'updater
+        working-directory: updater
+        run: |
+          dart pub get
+          dart analyze
+          dart test
+
+      - name: Construit l'app pour le Pi 4 (ARM64)
+        working-directory: rugby_box
+        run: |
+          flutter pub global activate flutterpi_tool
+          flutter pub global run flutterpi_tool build --arch=arm64 --cpu=pi4 --release
+
+      - name: Emballe l'app
+        run: |
+          bundle=rugby_box/build/flutter-pi/pi4-64
+          cp deploy/run.sh "$bundle/run.sh"
+          chmod +x "$bundle/run.sh"
+          tar -czf rugbybox-arm64.tar.gz -C "$bundle" .
+          sha256sum rugbybox-arm64.tar.gz > rugbybox-arm64.tar.gz.sha256
+
+      - name: Construit l'updater (ARM64)
+        working-directory: updater
+        run: |
+          dart compile exe --target-os linux --target-arch arm64 \
+            bin/rugbybox_updater.dart -o ../rugbybox-updater-arm64
+
+      - name: Publie la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            rugbybox-arm64.tar.gz \
+            rugbybox-arm64.tar.gz.sha256 \
+            rugbybox-updater-arm64 \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes

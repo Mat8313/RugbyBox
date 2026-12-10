@@ -72,6 +72,7 @@ sed -i 's/\r$//' $target/run.sh
 chmod +x $target/run.sh
 ln -sfn $target /opt/rugbybox/current
 sudo systemctl restart rugbybox
-cd /opt/rugbybox/releases && ls -1 | head -n -3 | xargs -r rm -rf
+# sudo : les versions posées par l'updater (root) appartiennent à root.
+cd /opt/rugbybox/releases && ls -1 | head -n -3 | xargs -r sudo rm -rf
 echo "Version active : $version"
 "@
