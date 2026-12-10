@@ -16,7 +16,9 @@ here=$(dirname "$(readlink -f "$0")")
 install -d -o rugby -g rugby /opt/rugbybox /opt/rugbybox/releases
 
 # 2. Le service.
-install -m 644 "$here/rugbybox.service" /etc/systemd/system/rugbybox.service
+# tr : au cas où le fichier aurait pris des fins de ligne Windows.
+tr -d '\r' < "$here/rugbybox.service" > /etc/systemd/system/rugbybox.service
+chmod 644 /etc/systemd/system/rugbybox.service
 systemctl daemon-reload
 systemctl enable rugbybox.service
 
