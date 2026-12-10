@@ -53,6 +53,7 @@ class SpySource({required final EspnDataSource inner})
       children: [
         for (final group in standings.children!)
           EspnStandingsGroupDto(
+            name: group.name,
             standings: EspnStandingsTableDto(
               entries: [
                 ...standingsReversed
@@ -533,6 +534,27 @@ void main() {
         expect(rows, isEmpty);
       },
     );
+
+    test('Poules reçues dans le désordre : remises en ordre', () async {
+      final spy = SpySource(
+        inner: const FixtureDataSource(
+          scoreboardFile: 'scoreboard_top14_2026-09-26.json',
+          standingsFile: 'standings_champions_cup_2027.json',
+          league: null,
+        ),
+      )..standingsReversed = true;
+      final repository = RugbyRepository(
+        dataSource: spy,
+        competition: competitionById('271937')!,
+      );
+
+      final rows = await repository.fetchStandings(DateTime.utc(2026, 12, 10));
+
+      expect(
+        [for (final row in rows.take(2)) '${row.group} ${row.rank}'],
+        ['Poule 1 1', 'Poule 1 2'],
+      );
+    });
 
     test('Réutilise le classement déjà en cache', () async {
       final spy = newSpy();

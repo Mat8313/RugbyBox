@@ -734,11 +734,37 @@ void main() {
     });
 
     test('Un classement à un seul groupe n’a pas de poule', () {
+      // ESPN nomme aussi le groupe unique (« Top 14 ») : ce n'est pas une
+      // poule.
       final result = mapper.mapStandings(
-        standingsOf([EspnStandingEntryDto(team: toulon, stats: statsOf())]),
+        EspnStandingsDto(
+          children: [
+            EspnStandingsGroupDto(
+              name: 'Top 14',
+              standings: EspnStandingsTableDto(
+                entries: [EspnStandingEntryDto(team: toulon, stats: statsOf())],
+              ),
+            ),
+          ],
+        ),
       );
 
       expect(result.rows.single.group, isNull);
+    });
+
+    test('Dès deux groupes, chaque ligne a sa poule', () {
+      EspnStandingsGroupDto pool(String name) => EspnStandingsGroupDto(
+        name: name,
+        standings: EspnStandingsTableDto(
+          entries: [EspnStandingEntryDto(team: toulon, stats: statsOf())],
+        ),
+      );
+
+      final result = mapper.mapStandings(
+        EspnStandingsDto(children: [pool('Pool A'), pool('Pool B')]),
+      );
+
+      expect(result.rows.map((r) => r.group), ['Poule A', 'Poule B']);
     });
 
     test('Plusieurs groupes : chaque ligne porte sa poule, en français', () {

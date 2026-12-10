@@ -79,6 +79,30 @@ void main() {
       }
     });
 
+    test('l’ordre tient aussi sur une longue liste (plus de 32)', () async {
+      // Au-delà de 32 éléments, `sort` de Dart n'est plus un tri par
+      // insertion : sans départage explicite, l'ordre se mélangerait.
+      final competitions = allCompetitions.take(6).toList();
+      final alone = await repo(
+        top14,
+        'scoreboard_top14_2026-09-26.json',
+      ).fetchMatches(day);
+
+      final matches = await fetchMatchesOfAll([
+        for (final competition in competitions)
+          repo(competition, 'scoreboard_top14_2026-09-26.json'),
+      ], day);
+
+      expect(matches, hasLength(alone.length * 6));
+      final kickoffs = {for (final m in alone) m.kickoffUtc}.toList()..sort();
+      expect(matches.map((m) => (m.kickoffUtc, m.competition.id, m.id)), [
+        for (final kickoff in kickoffs)
+          for (final competition in competitions)
+            for (final m in alone)
+              if (m.kickoffUtc == kickoff) (kickoff, competition.id, m.id),
+      ]);
+    });
+
     test('une compétition en panne n’empêche pas les autres', () async {
       final records = <LogRecord>[];
       final subscription = Logger.root.onRecord.listen(records.add);

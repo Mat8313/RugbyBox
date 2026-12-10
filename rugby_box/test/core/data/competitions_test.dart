@@ -30,6 +30,13 @@ void main() {
       }
     });
 
+    test('chaque compétition a un nom et un nom court', () {
+      for (final competition in allCompetitions) {
+        expect(competition.name, isNotEmpty, reason: competition.id);
+        expect(competition.shortName, isNotEmpty, reason: competition.id);
+      }
+    });
+
     test('rend null pour un id inconnu', () {
       expect(competitionById('999'), isNull);
     });

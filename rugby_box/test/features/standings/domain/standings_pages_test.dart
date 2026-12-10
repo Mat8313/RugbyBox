@@ -79,12 +79,10 @@ void main() {
     });
 
     test('sans le favori : la poule de la France', () {
-      final rows = [
-        _row('a', group: 'Poule A'),
-        _row(franceTeamId, group: 'Poule B'),
-      ];
+      // '9' : l'id ESPN du XV de France.
+      final rows = [_row('a', group: 'Poule A'), _row('9', group: 'Poule B')];
 
-      expect(visibleStandingRows(rows, 'fav').single.team.id, franceTeamId);
+      expect(visibleStandingRows(rows, 'fav').single.team.id, '9');
     });
 
     test('ni l’un ni l’autre : la première poule', () {
