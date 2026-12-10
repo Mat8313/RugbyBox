@@ -126,10 +126,12 @@ class _MatchList extends StatelessWidget {
         final share = (constraints.maxHeight - _gap * (count - 1)) / count;
         final height = math.min(share, maxHeight);
 
+        final mixed = matches.map((m) => m.competition.id).toSet().length > 1;
         Widget tile(Match match) => MatchTile(
           match,
           compact: compact,
           showDay: showDay,
+          showCompetition: mixed,
           highlightColor:
               match.homeTeam.id == favoriteId || match.awayTeam.id == favoriteId
               ? accent
@@ -169,11 +171,16 @@ class MatchTile extends StatelessWidget {
     super.key,
     this.compact = false,
     this.showDay = false,
+    this.showCompetition = false,
     this.highlightColor,
   });
 
   final Match match;
   final bool compact;
+
+  /// Le nom court de la compétition au-dessus du score, quand la liste en
+  /// mélange plusieurs.
+  final bool showCompetition;
 
   /// Avant le coup d'envoi, le jour (« sam. 12 ») au lieu de « À venir ».
   final bool showDay;
@@ -195,17 +202,30 @@ class MatchTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
       ),
       child: compact
-          ? _CompactLayout(match, showDay: showDay)
-          : _WideLayout(match, showDay: showDay),
+          ? _CompactLayout(
+              match,
+              showDay: showDay,
+              showCompetition: showCompetition,
+            )
+          : _WideLayout(
+              match,
+              showDay: showDay,
+              showCompetition: showCompetition,
+            ),
     );
   }
 }
 
 class _WideLayout extends StatelessWidget {
-  const _WideLayout(this.match, {required this.showDay});
+  const _WideLayout(
+    this.match, {
+    required this.showDay,
+    required this.showCompetition,
+  });
 
   final Match match;
   final bool showDay;
+  final bool showCompetition;
 
   @override
   Widget build(BuildContext context) {
@@ -221,6 +241,7 @@ class _WideLayout extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (showCompetition) _CompetitionLabel(match),
                 _Score(match, fontSize: 22),
                 _StatusLabel(match, showDay: showDay),
               ],
@@ -234,10 +255,15 @@ class _WideLayout extends StatelessWidget {
 }
 
 class _CompactLayout extends StatelessWidget {
-  const _CompactLayout(this.match, {required this.showDay});
+  const _CompactLayout(
+    this.match, {
+    required this.showDay,
+    required this.showCompetition,
+  });
 
   final Match match;
   final bool showDay;
+  final bool showCompetition;
 
   @override
   Widget build(BuildContext context) {
@@ -269,6 +295,7 @@ class _CompactLayout extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                if (showCompetition) _CompetitionLabel(match),
                 if (!match.status.hasScore) _Score(match, fontSize: 20),
                 _StatusLabel(match, showDay: showDay),
               ],
@@ -390,6 +417,26 @@ class _Score extends StatelessWidget {
 }
 
 /// La petite ligne d'état. En direct : un point et la phase, en rouge.
+/// « CHAMPIONS CUP », petit et discret, au-dessus du score.
+class _CompetitionLabel extends StatelessWidget {
+  const _CompetitionLabel(this.match);
+
+  final Match match;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      match.competition.shortName,
+      style: TextStyle(
+        color: BoxPalette.of(context).muted,
+        fontSize: 10,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.8,
+      ),
+    );
+  }
+}
+
 class _StatusLabel extends StatelessWidget {
   const _StatusLabel(this.match, {required this.showDay});
 

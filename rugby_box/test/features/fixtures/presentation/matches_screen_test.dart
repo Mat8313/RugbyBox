@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/core/data/data_providers.dart';
 import 'package:rugby_box/core/data/espn/espn_data_source.dart';
 import 'package:rugby_box/core/data/espn/espn_dtos.dart';
+import 'package:rugby_box/core/domain/competition.dart';
 import 'package:rugby_box/core/domain/match.dart';
 import 'package:rugby_box/core/domain/team.dart';
 import 'package:rugby_box/core/time/clock_sync.dart';
@@ -120,6 +122,45 @@ void main() {
     expect(find.text('dim. 13'), findsOneWidget);
     expect(find.text('16:35'), findsOneWidget);
     expect(find.text('Pas de match aujourd’hui.'), findsNothing);
+  });
+
+  group('nom de la compétition sur les cartes', () {
+    Match match(String id, Competition competition) => Match(
+      id: id,
+      competition: competition,
+      kickoffUtc: DateTime.utc(2026, 12, 12, 15, 35),
+      status: MatchStatus.planned,
+      homeTeam: Team(id: 'h$id', name: 'H$id', shortName: 'H$id'),
+      awayTeam: Team(id: 'a$id', name: 'A$id', shortName: 'A$id'),
+    );
+
+    Future<void> pumpRound(WidgetTester tester, List<Match> round) async {
+      await _pumpScreen(
+        tester,
+        const MemoryDataSource(
+          EspnScoreboardDto(events: []),
+          EspnStandingsDto(children: []),
+        ),
+        nextRound: round,
+      );
+      await tester.pump();
+    }
+
+    testWidgets('affiché quand les compétitions se mélangent', (tester) async {
+      await pumpRound(tester, [
+        match('1', top14),
+        match('2', competitionById('271937')!),
+      ]);
+
+      expect(find.text('TOP 14'), findsOneWidget);
+      expect(find.text('CHAMPIONS CUP'), findsOneWidget);
+    });
+
+    testWidgets('caché pour une seule compétition', (tester) async {
+      await pumpRound(tester, [match('1', top14), match('2', top14)]);
+
+      expect(find.text('TOP 14'), findsNothing);
+    });
   });
 
   group('matchesTitleProvider', () {
