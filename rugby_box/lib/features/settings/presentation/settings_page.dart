@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/competitions.dart';
 import '../../../core/data/espn/espn_team_names.dart';
+import '../../../core/domain/competition.dart';
 import '../../../core/domain/team.dart';
 import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/club_badge.dart';
@@ -20,7 +22,7 @@ final List<Team> _clubs = [
     Team(id: id, name: labels.name, shortName: labels.shortName),
 ]..sort((a, b) => a.name.compareTo(b.name));
 
-/// Les réglages : équipe favorite et sens de la box.
+/// Les réglages : équipe favorite, sens de la box, compétitions suivies.
 ///
 /// Tout tient sur un écran, sans défilement, dans les deux sens : 7 clubs
 /// par ligne en paysage, 4 en portrait. Chaque choix s'applique et
@@ -79,6 +81,18 @@ class SettingsPage extends ConsumerWidget {
                   _OrientationChoice(
                     value: settings.orientation,
                     onChanged: notifier.setOrientation,
+                  ),
+                  const SizedBox(height: 6),
+                  _WideButton(
+                    label:
+                        'Compétitions suivies · '
+                        '${settings.followedCompetitionIds.length}',
+                    icon: Icons.chevron_right_rounded,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const CompetitionsPage(),
+                      ),
+                    ),
                   ),
                 ],
               );
@@ -288,6 +302,214 @@ class _OrientationChoice extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Un bouton de toute la largeur, au style des choix de la page.
+class _WideButton extends StatelessWidget {
+  const _WideButton({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(3),
+      child: Material(
+        color: palette.tile,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 48,
+            child: Row(
+              children: [
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: palette.foreground,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Icon(icon, color: palette.muted),
+                const SizedBox(width: 10),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Le choix des compétitions suivies : une case par compétition du
+/// catalogue, cochée ou non. Comme la page des réglages, tout tient sans
+/// défilement (2 colonnes en paysage, 1 en portrait) et chaque appui
+/// s'applique tout de suite. La dernière compétition suivie ne peut pas
+/// être retirée (`SettingsNotifier`).
+class CompetitionsPage extends ConsumerWidget {
+  const CompetitionsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = BoxPalette.of(context);
+    final followed = ref.watch(
+      settingsProvider.select((s) => s.followedCompetitionIds),
+    );
+    final notifier = ref.read(settingsProvider.notifier);
+
+    return Scaffold(
+      backgroundColor: palette.background,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 18, 14),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth > constraints.maxHeight
+                  ? 2
+                  : 1;
+              final rows = (allCompetitions.length / columns).ceil();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Retour',
+                        iconSize: 30,
+                        color: palette.foreground,
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          'Compétitions suivies',
+                          style: TextStyle(
+                            color: palette.foreground,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 0, 8),
+                    child: Text(
+                      'Leurs matchs s’affichent, et leur classement quand '
+                      'elles jouent.',
+                      style: TextStyle(color: palette.muted, fontSize: 13),
+                    ),
+                  ),
+                  for (var row = 0; row < rows; row++)
+                    Expanded(
+                      child: Row(
+                        children: [
+                          for (var column = 0; column < columns; column++)
+                            Expanded(
+                              child: switch (row * columns + column) {
+                                final i when i < allCompetitions.length =>
+                                  CompetitionChoice(
+                                    competition: allCompetitions[i],
+                                    followed: followed.contains(
+                                      allCompetitions[i].id,
+                                    ),
+                                    onTap: () =>
+                                        notifier.setCompetitionFollowed(
+                                          allCompetitions[i].id,
+                                          followed: !followed.contains(
+                                            allCompetitions[i].id,
+                                          ),
+                                        ),
+                                  ),
+                                _ => const SizedBox.shrink(),
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Une case : le nom de la compétition et une coche.
+class CompetitionChoice extends StatelessWidget {
+  const CompetitionChoice({
+    super.key,
+    required this.competition,
+    required this.followed,
+    required this.onTap,
+  });
+
+  final Competition competition;
+  final bool followed;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    final primary = Theme.of(context).colorScheme.primary;
+
+    return Padding(
+      padding: const EdgeInsets.all(3),
+      child: Material(
+        color: followed ? primary.withValues(alpha: 0.16) : palette.tile,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: followed ? primary : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Row(
+            children: [
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  competition.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: palette.foreground,
+                    fontSize: 16,
+                    fontWeight: followed ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+              Icon(
+                followed
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                color: followed ? primary : palette.muted,
+              ),
+              const SizedBox(width: 12),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

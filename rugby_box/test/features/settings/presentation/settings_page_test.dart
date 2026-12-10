@@ -126,6 +126,80 @@ void main() {
     }
   });
 
+  group('CompetitionsPage', () {
+    Future<ProviderContainer> openCompetitions(
+      WidgetTester tester, {
+      Size size = const Size(853, 480),
+      BoxPalette palette = BoxPalette.night,
+    }) async {
+      final container = await _pumpPage(tester, size: size, palette: palette);
+      await tester.tap(find.text('Compétitions suivies · 6'));
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    testWidgets('s’ouvre depuis les réglages, une case par compétition', (
+      tester,
+    ) async {
+      await openCompetitions(tester);
+
+      expect(find.byType(CompetitionsPage), findsOneWidget);
+      expect(find.byType(CompetitionChoice), findsNWidgets(10));
+      final top = tester.widget<CompetitionChoice>(
+        find.widgetWithText(CompetitionChoice, 'Top 14'),
+      );
+      expect(top.followed, isTrue);
+    });
+
+    testWidgets('un appui suit ou ne suit plus la compétition', (tester) async {
+      final container = await openCompetitions(tester);
+
+      await tester.tap(find.widgetWithText(CompetitionChoice, 'Premiership'));
+      await tester.pump();
+      expect(
+        container.read(settingsProvider).followedCompetitionIds,
+        contains('267979'),
+      );
+
+      await tester.tap(find.widgetWithText(CompetitionChoice, 'Premiership'));
+      await tester.pump();
+      expect(
+        container.read(settingsProvider).followedCompetitionIds,
+        isNot(contains('267979')),
+      );
+    });
+
+    testWidgets('« Retour » ramène aux réglages, compteur à jour', (
+      tester,
+    ) async {
+      await openCompetitions(tester);
+      await tester.tap(find.widgetWithText(CompetitionChoice, 'Premiership'));
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('Retour'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CompetitionsPage), findsNothing);
+      expect(find.text('Compétitions suivies · 7'), findsOneWidget);
+    });
+
+    for (final (name, size) in [
+      ('paysage', const Size(853, 480)),
+      ('portrait', const Size(480, 853)),
+    ]) {
+      testWidgets('tient dans l’écran en $name', (tester) async {
+        await openCompetitions(tester, size: size, palette: BoxPalette.day);
+
+        expect(tester.takeException(), isNull);
+        final page = tester.getRect(find.byType(CompetitionsPage));
+        for (final element in find.byType(CompetitionChoice).evaluate()) {
+          final rect = tester.getRect(find.byWidget(element.widget));
+          expect(page.contains(rect.bottomRight), isTrue);
+        }
+      });
+    }
+  });
+
   group('RugbyBoxApp et les réglages', () {
     Future<void> pumpApp(WidgetTester tester, Settings settings) async {
       tester.view.physicalSize = const Size(853, 480);
