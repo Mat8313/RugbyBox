@@ -45,4 +45,13 @@ void main() {
 
     expect(container.read(clockSyncCheckProvider)(), isTrue);
   });
+
+  test('l’horloge par défaut rend l’heure UTC actuelle', () {
+    final container = ProviderContainer.test();
+
+    final now = container.read(clockProvider)();
+
+    expect(now.isUtc, isTrue);
+    expect(now.difference(DateTime.now().toUtc()).inSeconds.abs(), lessThan(5));
+  });
 }

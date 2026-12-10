@@ -8,6 +8,7 @@ import '../core/ui/vision_page.dart';
 import '../features/favorite/presentation/favorite_page.dart';
 import '../features/favorite/presentation/favorite_providers.dart';
 import '../features/fixtures/presentation/matches_screen.dart';
+import '../features/multiplex/presentation/multiplex_page.dart';
 import '../features/settings/domain/settings.dart';
 import '../features/settings/presentation/settings_notifier.dart';
 import '../features/settings/presentation/settings_page.dart';
@@ -71,24 +72,35 @@ class RugbyBoxApp extends ConsumerWidget {
 
 /// L'écran d'accueil. Un appui long n'importe où ouvre les réglages : caché
 /// pour ne pas encombrer, mais facile à expliquer à qui reçoit la box.
-class _Home extends StatelessWidget {
+///
+/// Les pages sont un état dérivé : le Multiplex n'y entre que pendant un
+/// créneau en direct.
+class _Home extends ConsumerWidget {
   const _Home({required this.showMockTag});
 
   final bool showMockTag;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hasMultiplex = ref.watch(
+      multiplexProvider.select((matches) => matches.isNotEmpty),
+    );
+
     return Scaffold(
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onLongPress: () => openSettings(context),
         child: Stack(
           children: [
-            const HomeCarousel(
+            HomeCarousel(
               pages: [
-                FavoritePage(),
-                _MatchesPage(),
-                _ThemedPage(title: 'Classement', child: StandingsScreen()),
+                const FavoritePage(),
+                if (hasMultiplex) const _MultiplexThemedPage(),
+                const _MatchesPage(),
+                const _ThemedPage(
+                  title: 'Classement',
+                  child: StandingsScreen(),
+                ),
               ],
             ),
             if (showMockTag)
@@ -114,6 +126,16 @@ class _ThemedPage extends ConsumerWidget {
       accent: ref.watch(favoriteAccentProvider),
       child: child,
     );
+  }
+}
+
+/// Le Multiplex, au cadre des pages Vision.
+class _MultiplexThemedPage extends StatelessWidget {
+  const _MultiplexThemedPage();
+
+  @override
+  Widget build(BuildContext context) {
+    return const _ThemedPage(title: 'Multiplex', child: MultiplexPage());
   }
 }
 

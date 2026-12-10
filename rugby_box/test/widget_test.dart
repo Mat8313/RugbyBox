@@ -5,10 +5,14 @@ import 'package:rugby_box/app/home_carousel.dart';
 import 'package:rugby_box/app/rugby_box_app.dart';
 import 'package:rugby_box/core/config/app_config.dart';
 import 'package:rugby_box/core/data/data_providers.dart';
+import 'package:rugby_box/core/domain/match.dart';
+import 'package:rugby_box/core/domain/team.dart';
 import 'package:rugby_box/core/ui/box_palette.dart';
 import 'package:rugby_box/core/ui/vision_page.dart';
 import 'package:rugby_box/features/favorite/presentation/favorite_page.dart';
 import 'package:rugby_box/features/fixtures/presentation/matches_screen.dart';
+import 'package:rugby_box/features/multiplex/presentation/multiplex_page.dart'
+    show multiplexProvider;
 import 'package:rugby_box/features/standings/presentation/standings_screen.dart';
 
 import 'support/fixture_data_source.dart';
@@ -46,6 +50,47 @@ void main() {
     expect(find.byType(HomeCarousel), findsOneWidget);
     expect(find.byType(FavoritePage), findsOneWidget);
     expect(find.text('Données fictives'), findsOneWidget);
+  });
+
+  group('Page Multiplex dans le carrousel', () {
+    Future<List<Widget>> pagesWith(
+      WidgetTester tester,
+      List<Match> multiplex,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appConfigProvider.overrideWithValue(
+              const AppConfig(useMockData: false),
+            ),
+            espnDataSourceProvider.overrideWithValue(const StuckDataSource()),
+            multiplexProvider.overrideWithValue(multiplex),
+          ],
+          child: const RugbyBoxApp(),
+        ),
+      );
+      return tester.widget<HomeCarousel>(find.byType(HomeCarousel)).pages;
+    }
+
+    testWidgets('absente hors d’un créneau en direct', (tester) async {
+      expect(await pagesWith(tester, []), hasLength(3));
+    });
+
+    testWidgets('deuxième page pendant un créneau en direct', (tester) async {
+      final live = Match(
+        id: '1',
+        competition: top14,
+        kickoffUtc: DateTime.utc(2026, 12, 12, 15, 35),
+        status: MatchStatus.inProgress,
+        homeTeam: const Team(id: '1', name: 'A', shortName: 'A'),
+        awayTeam: const Team(id: '2', name: 'B', shortName: 'B'),
+      );
+
+      final pages = await pagesWith(tester, [live, live.copyWith(id: '2')]);
+
+      expect(pages, hasLength(4));
+      expect(pages[1].runtimeType.toString(), contains('Multiplex'));
+    });
   });
 
   // Touch Display 2 (1280×720) en `devicePixelRatio` 1,5, dans les deux sens,
