@@ -267,12 +267,13 @@ class const EspnStandingsMapper({
     final rows = <StandingRow>[];
     final rejections = <EspnRejection>[];
 
-    for (final group
-        in standings?.children ?? const <EspnStandingsGroupDto>[]) {
+    final groups = standings?.children ?? const <EspnStandingsGroupDto>[];
+    for (final group in groups) {
+      final groupName = groups.length > 1 ? frenchGroupName(group.name) : null;
       for (final entry
           in group.standings?.entries ?? const <EspnStandingEntryDto>[]) {
         try {
-          rows.add(_mapEntry(entry));
+          rows.add(_mapEntry(entry, groupName));
         } on _Rejected catch (rejected) {
           rejections.add(
             EspnRejection(id: entry.team?.id, reason: rejected.reason),
@@ -285,7 +286,7 @@ class const EspnStandingsMapper({
   }
 
   /// Traduit une ligne, ou lève [_Rejected] au premier contrôle qui échoue.
-  StandingRow _mapEntry(EspnStandingEntryDto entry) {
+  StandingRow _mapEntry(EspnStandingEntryDto entry, String? group) {
     final team =
         mapEspnTeam(entry.team, teamNames) ??
         (throw const _Rejected('équipe sans id ou sans nom'));
@@ -296,6 +297,7 @@ class const EspnStandingsMapper({
 
     return StandingRow(
       team: team,
+      group: group,
       season: season,
       rank: stat('rank'),
       won: stat('gamesWon'),
@@ -308,6 +310,13 @@ class const EspnStandingsMapper({
       points: stat('points'),
     );
   }
+}
+
+/// Le nom français d'un groupe ESPN (« Pool 1 » → « Poule 1 »), ou `null`
+/// s'il est absent.
+String? frenchGroupName(String? name) {
+  if (name == null || name.isEmpty) return null;
+  return name.replaceFirst(RegExp(r'^Pool '), 'Poule ');
 }
 
 /// Élément refusé par un mapper (`_mapEvent`, `_mapEntry`) : devient une

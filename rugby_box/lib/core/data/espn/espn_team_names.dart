@@ -26,3 +26,35 @@ const Map<String, EspnTeamLabels> espnTeamNames = {
   '25986': (name: 'RC Toulon', shortName: 'RCT'),
   '289337': (name: 'RC Vannes', shortName: 'VAN'),
 };
+
+/// Noms français des sélections nationales, par id ESPN (vus le 10/12/2026
+/// dans les Six Nations, la Nations Championship et la Coupe du monde).
+///
+/// À part de [espnTeamNames] : celle-ci sert aussi à la liste des favoris.
+const Map<String, EspnTeamLabels> espnNationNames = {
+  '1': (name: 'Angleterre', shortName: 'ANG'),
+  '2': (name: 'Écosse', shortName: 'ECO'),
+  '3': (name: 'Irlande', shortName: 'IRL'),
+  '4': (name: 'Pays de Galles', shortName: 'GAL'),
+  '5': (name: 'Afrique du Sud', shortName: 'AFS'),
+  '6': (name: 'Australie', shortName: 'AUS'),
+  '8': (name: 'Nouvelle-Zélande', shortName: 'NZL'),
+  '9': (name: 'France', shortName: 'FRA'),
+  '10': (name: 'Argentine', shortName: 'ARG'),
+  '12': (name: 'Roumanie', shortName: 'ROU'),
+  '14': (name: 'Fidji', shortName: 'FID'),
+  '20': (name: 'Italie', shortName: 'ITA'),
+  '23': (name: 'Japon', shortName: 'JAP'),
+  '25': (name: 'Canada', shortName: 'CAN'),
+  '27': (name: 'Portugal', shortName: 'POR'),
+  '29': (name: 'Uruguay', shortName: 'URU'),
+  '81': (name: 'Géorgie', shortName: 'GEO'),
+  '289211': (name: 'Espagne', shortName: 'ESP'),
+  '289243': (name: 'Chili', shortName: 'CHI'),
+};
+
+/// Clubs et sélections : la table que les mappers utilisent.
+const Map<String, EspnTeamLabels> espnAllTeamLabels = {
+  ...espnTeamNames,
+  ...espnNationNames,
+};

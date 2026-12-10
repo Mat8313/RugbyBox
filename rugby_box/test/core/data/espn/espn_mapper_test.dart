@@ -733,6 +733,37 @@ void main() {
       expect(row.points, 10);
     });
 
+    test('Un classement à un seul groupe n’a pas de poule', () {
+      final result = mapper.mapStandings(
+        standingsOf([EspnStandingEntryDto(team: toulon, stats: statsOf())]),
+      );
+
+      expect(result.rows.single.group, isNull);
+    });
+
+    test('Plusieurs groupes : chaque ligne porte sa poule, en français', () {
+      final result = mapper.mapStandings(
+        EspnStandingsDto.fromJson(
+          jsonDecode(
+            File('test/fixtures/espn/standings_champions_cup_2027.json')
+                .readAsStringSync(),
+          ) as Map<String, dynamic>,
+        ),
+      );
+
+      expect(result.rejections, isEmpty);
+      expect(result.rows, hasLength(24));
+      expect(result.rows.map((r) => r.group).toSet(), {
+        'Poule 1',
+        'Poule 2',
+        'Poule 3',
+        'Poule 4',
+      });
+      final pau = result.rows.singleWhere((r) => r.team.id == '270567');
+      expect(pau.group, 'Poule 1');
+      expect(pau.rank, 2);
+    });
+
     test('Rejette une ligne sans équipe, garde les autres', () {
       final result = mapper.mapStandings(
         standingsOf([
@@ -795,6 +826,15 @@ void main() {
       expect(toulouse.played, 4);
       expect(toulouse.pointsDifference, 61);
       expect(toulouse.points, 15);
+    });
+  });
+  group('frenchGroupName', () {
+    test('traduit les poules et garde le reste', () {
+      expect(frenchGroupName('Pool 1'), 'Poule 1');
+      expect(frenchGroupName('Pool A'), 'Poule A');
+      expect(frenchGroupName('Northern Hemisphere'), 'Northern Hemisphere');
+      expect(frenchGroupName(null), isNull);
+      expect(frenchGroupName(''), isNull);
     });
   });
 }

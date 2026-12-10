@@ -83,11 +83,15 @@ EspnStandingsGroupDto _$EspnStandingsGroupDtoFromJson(
       : EspnStandingsTableDto.fromJson(
           json['standings'] as Map<String, dynamic>,
         ),
+  name: json['name'] as String?,
 );
 
 Map<String, dynamic> _$EspnStandingsGroupDtoToJson(
   EspnStandingsGroupDto instance,
-) => <String, dynamic>{'standings': instance.standings?.toJson()};
+) => <String, dynamic>{
+  'standings': instance.standings?.toJson(),
+  'name': instance.name,
+};
 
 EspnStandingsTableDto _$EspnStandingsTableDtoFromJson(
   Map<String, dynamic> json,

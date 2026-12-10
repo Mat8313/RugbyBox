@@ -90,7 +90,7 @@ class RugbyRepository({
     final current = _standingsBySeason[season];
     final mapper = EspnMatchMapper(
       competition: competition,
-      teamNames: espnTeamNames,
+      teamNames: espnAllTeamLabels,
       validTeamIds: current == null ? null : collectEspnTeamIds(current),
     );
     final scoreboard = await dataSource.fetchScoreboard(competition.id, day);
@@ -121,7 +121,8 @@ class RugbyRepository({
     }
   }
 
-  /// Le classement de la saison de [day], trié du 1er au dernier.
+  /// Le classement de la saison de [day], trié par poule puis du 1er au
+  /// dernier.
   ///
   /// Se contente du cache s'il existe : c'est [fetchMatches] qui le
   /// rafraîchit quand un match se termine. Lève une
@@ -141,12 +142,18 @@ class RugbyRepository({
     final shownSeason = _isUsingPreviousSeason ? season - 1 : season;
 
     final result = EspnStandingsMapper(
-      teamNames: espnTeamNames,
+      teamNames: espnAllTeamLabels,
       season: shownSeason,
     ).mapStandings(standings);
     _logRejections(result.rejections, 'club du classement');
 
-    return result.rows..sort((a, b) => a.rank.compareTo(b.rank));
+    // Le rang d'ESPN est celui de la poule : on trie par poule d'abord.
+    return result.rows..sort(
+      (a, b) => switch ((a.group ?? '').compareTo(b.group ?? '')) {
+        0 => a.rank.compareTo(b.rank),
+        final byGroup => byGroup,
+      },
+    );
   }
 
   /// Une ligne `warning` par élément écarté : chacun manque à l'écran.

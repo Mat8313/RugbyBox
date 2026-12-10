@@ -27,20 +27,20 @@ $StandingRowCopyWith<StandingRow> get copyWith => _$StandingRowCopyWithImpl<Stan
 @override
 bool operator ==(Object other) {
   final _this = this as StandingRow;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is StandingRow&&(identical(other.team, _this.team) || other.team == _this.team)&&(identical(other.season, _this.season) || other.season == _this.season)&&(identical(other.rank, _this.rank) || other.rank == _this.rank)&&(identical(other.won, _this.won) || other.won == _this.won)&&(identical(other.drawn, _this.drawn) || other.drawn == _this.drawn)&&(identical(other.lost, _this.lost) || other.lost == _this.lost)&&(identical(other.pointsFor, _this.pointsFor) || other.pointsFor == _this.pointsFor)&&(identical(other.pointsAgainst, _this.pointsAgainst) || other.pointsAgainst == _this.pointsAgainst)&&(identical(other.tryBonus, _this.tryBonus) || other.tryBonus == _this.tryBonus)&&(identical(other.losingBonus, _this.losingBonus) || other.losingBonus == _this.losingBonus)&&(identical(other.points, _this.points) || other.points == _this.points));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is StandingRow&&(identical(other.team, _this.team) || other.team == _this.team)&&(identical(other.group, _this.group) || other.group == _this.group)&&(identical(other.season, _this.season) || other.season == _this.season)&&(identical(other.rank, _this.rank) || other.rank == _this.rank)&&(identical(other.won, _this.won) || other.won == _this.won)&&(identical(other.drawn, _this.drawn) || other.drawn == _this.drawn)&&(identical(other.lost, _this.lost) || other.lost == _this.lost)&&(identical(other.pointsFor, _this.pointsFor) || other.pointsFor == _this.pointsFor)&&(identical(other.pointsAgainst, _this.pointsAgainst) || other.pointsAgainst == _this.pointsAgainst)&&(identical(other.tryBonus, _this.tryBonus) || other.tryBonus == _this.tryBonus)&&(identical(other.losingBonus, _this.losingBonus) || other.losingBonus == _this.losingBonus)&&(identical(other.points, _this.points) || other.points == _this.points));
 }
 
 
 @override
 int get hashCode {
   final _this = this as StandingRow;
-  return Object.hash(runtimeType,_this.team,_this.season,_this.rank,_this.won,_this.drawn,_this.lost,_this.pointsFor,_this.pointsAgainst,_this.tryBonus,_this.losingBonus,_this.points);
+  return Object.hash(runtimeType,_this.team,_this.group,_this.season,_this.rank,_this.won,_this.drawn,_this.lost,_this.pointsFor,_this.pointsAgainst,_this.tryBonus,_this.losingBonus,_this.points);
 }
 
 @override
 String toString() {
   final _this = this as StandingRow;
-  return 'StandingRow(team: ${_this.team}, season: ${_this.season}, rank: ${_this.rank}, won: ${_this.won}, drawn: ${_this.drawn}, lost: ${_this.lost}, pointsFor: ${_this.pointsFor}, pointsAgainst: ${_this.pointsAgainst}, tryBonus: ${_this.tryBonus}, losingBonus: ${_this.losingBonus}, points: ${_this.points})';
+  return 'StandingRow(team: ${_this.team}, group: ${_this.group}, season: ${_this.season}, rank: ${_this.rank}, won: ${_this.won}, drawn: ${_this.drawn}, lost: ${_this.lost}, pointsFor: ${_this.pointsFor}, pointsAgainst: ${_this.pointsAgainst}, tryBonus: ${_this.tryBonus}, losingBonus: ${_this.losingBonus}, points: ${_this.points})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $StandingRowCopyWith<$Res>  {
   factory $StandingRowCopyWith(StandingRow value, $Res Function(StandingRow) _then) = _$StandingRowCopyWithImpl;
 @useResult
 $Res call({
- Team team, int season, int rank, int won, int drawn, int lost, int pointsFor, int pointsAgainst, int tryBonus, int losingBonus, int points
+ Team team, String? group, int season, int rank, int won, int drawn, int lost, int pointsFor, int pointsAgainst, int tryBonus, int losingBonus, int points
 });
 
 
@@ -68,10 +68,11 @@ class _$StandingRowCopyWithImpl<$Res>
 
 /// Create a copy of StandingRow
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? team = null,Object? season = null,Object? rank = null,Object? won = null,Object? drawn = null,Object? lost = null,Object? pointsFor = null,Object? pointsAgainst = null,Object? tryBonus = null,Object? losingBonus = null,Object? points = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? team = null,Object? group = freezed,Object? season = null,Object? rank = null,Object? won = null,Object? drawn = null,Object? lost = null,Object? pointsFor = null,Object? pointsAgainst = null,Object? tryBonus = null,Object? losingBonus = null,Object? points = null,}) {
   return _then(StandingRow(
 team: null == team ? _self.team : team // ignore: cast_nullable_to_non_nullable
-as Team,season: null == season ? _self.season : season // ignore: cast_nullable_to_non_nullable
+as Team,group: freezed == group ? _self.group : group // ignore: cast_nullable_to_non_nullable
+as String?,season: null == season ? _self.season : season // ignore: cast_nullable_to_non_nullable
 as int,rank: null == rank ? _self.rank : rank // ignore: cast_nullable_to_non_nullable
 as int,won: null == won ? _self.won : won // ignore: cast_nullable_to_non_nullable
 as int,drawn: null == drawn ? _self.drawn : drawn // ignore: cast_nullable_to_non_nullable

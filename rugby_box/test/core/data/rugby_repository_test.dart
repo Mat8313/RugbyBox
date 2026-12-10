@@ -488,6 +488,31 @@ void main() {
       expect(rows.map((row) => row.season).toSet(), {2027});
     });
 
+    test('Poules : triées par poule, puis par rang dans la poule', () async {
+      final repository = RugbyRepository(
+        dataSource: const FixtureDataSource(
+          scoreboardFile: 'scoreboard_top14_2026-09-26.json',
+          standingsFile: 'standings_champions_cup_2027.json',
+        ),
+        competition: competitionById('271937')!,
+      );
+
+      final rows = await repository.fetchStandings(DateTime.utc(2026, 12, 10));
+
+      expect(
+        [for (final row in rows.take(7)) '${row.group} ${row.rank}'],
+        [
+          'Poule 1 1',
+          'Poule 1 2',
+          'Poule 1 3',
+          'Poule 1 4',
+          'Poule 1 5',
+          'Poule 1 6',
+          'Poule 2 1',
+        ],
+      );
+    });
+
     test('Réutilise le classement déjà en cache', () async {
       final spy = newSpy();
       final repository = RugbyRepository(dataSource: spy, competition: top14);

@@ -99,6 +99,9 @@ class const EspnStandingsDto({
 @JsonSerializable(explicitToJson: true)
 class const EspnStandingsGroupDto({
   required final EspnStandingsTableDto? standings,
+
+  /// Nom du groupe (« Pool 1 », « Top 14 »).
+  final String? name,
 }) {
   factory EspnStandingsGroupDto.fromJson(Map<String, dynamic> json) =>
       _$EspnStandingsGroupDtoFromJson(json);

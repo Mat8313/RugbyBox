@@ -9,6 +9,9 @@ part 'standing_row.freezed.dart';
 class const StandingRow({
   required final Team team,
 
+  /// Poule (« Poule 1 »), `null` pour un classement unique.
+  final String? group,
+
   /// Saison, désignée par son année de fin (`2027` pour 2026-27).
   required final int season,
 
