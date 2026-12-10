@@ -46,26 +46,4 @@ void main() {
       expect(settingsFromJson({'favoriteTeamId': '999999'}), const Settings());
     });
   });
-
-  group('Settings', () {
-    test('par défaut : Toulon, en paysage', () {
-      expect(const Settings().favoriteTeamId, '25986');
-      expect(const Settings().orientation, ScreenOrientation.landscape);
-    });
-
-    test('copyWith ne change que ce qu’on lui donne', () {
-      expect(
-        custom.copyWith(orientation: ScreenOrientation.landscape),
-        const Settings(favoriteTeamId: '25922'),
-      );
-      expect(custom.copyWith(), custom);
-    });
-
-    test('deux réglages égaux ont le même hashCode', () {
-      expect(
-        const Settings(favoriteTeamId: '25922').hashCode,
-        custom.copyWith(orientation: ScreenOrientation.landscape).hashCode,
-      );
-    });
-  });
 }

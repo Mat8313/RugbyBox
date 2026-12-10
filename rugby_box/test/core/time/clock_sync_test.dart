@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rugby_box/core/time/clock_sync.dart';
 
@@ -37,5 +38,11 @@ void main() {
         isTrue,
       );
     });
+  });
+
+  test('sans bootstrap (tests, web), l’horloge est supposée à l’heure', () {
+    final container = ProviderContainer.test();
+
+    expect(container.read(clockSyncCheckProvider)(), isTrue);
   });
 }

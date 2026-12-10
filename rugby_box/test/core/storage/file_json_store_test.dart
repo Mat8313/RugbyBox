@@ -10,8 +10,9 @@ void main() {
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('rugbybox_store_');
-    // Un sous-dossier qui n'existe pas encore : le store doit le créer.
-    store = FileJsonStore(Directory('${dir.path}/etat'));
+    // Deux niveaux de dossiers qui n'existent pas encore : le store doit
+    // les créer tous les deux.
+    store = FileJsonStore(Directory('${dir.path}/var/etat'));
   });
 
   tearDown(() => dir.delete(recursive: true));
@@ -43,7 +44,7 @@ void main() {
     test('ne laisse aucun fichier temporaire derrière lui', () async {
       await store.write('reglages', {'v': 1});
 
-      final names = Directory('${dir.path}/etat')
+      final names = Directory('${dir.path}/var/etat')
           .listSync()
           .map((entity) => entity.uri.pathSegments.last)
           .toList();
@@ -52,19 +53,22 @@ void main() {
 
     test('traite un fichier abîmé comme absent, et le signale', () async {
       await store.write('reglages', {'v': 1});
-      File('${dir.path}/etat/reglages.json').writeAsStringSync('{"v": 1');
+      File('${dir.path}/var/etat/reglages.json').writeAsStringSync('{"v": 1');
       final records = <LogRecord>[];
       final subscription = Logger.root.onRecord.listen(records.add);
       addTearDown(subscription.cancel);
 
       expect(await store.read('reglages'), isNull);
       expect(records.single.level, Level.WARNING);
+      expect(records.single.loggerName, 'FileJsonStore');
+      expect(records.single.message, contains('reglages.json'));
     });
 
     test('ignore un fichier temporaire laissé par une coupure', () async {
       await store.write('reglages', {'v': 1});
       // Coupure pendant l'écriture suivante : seul le .tmp est à moitié écrit.
-      File('${dir.path}/etat/reglages.json.tmp').writeAsStringSync('{"v": ');
+      File('${dir.path}/var/etat/reglages.json.tmp')
+          .writeAsStringSync('{"v": ');
 
       expect(await store.read('reglages'), {'v': 1});
     });

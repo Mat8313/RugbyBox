@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:rugby_box/core/data/espn/caching_espn_data_source.dart';
 import 'package:rugby_box/core/data/espn/espn_data_source.dart';
 import 'package:rugby_box/core/data/espn/espn_dtos.dart';
@@ -160,5 +161,45 @@ void main() {
         expect(collectEspnTeamIds(standings), hasLength(14));
       },
     );
+  });
+
+  group('CachingEspnDataSource, journal', () {
+    late List<LogRecord> records;
+
+    setUp(() {
+      records = [];
+      final subscription = Logger.root.onRecord.listen(records.add);
+      addTearDown(subscription.cancel);
+    });
+
+    test('note, en info, un classement relu sur la carte', () async {
+      await caching.fetchStandings('270559', 2027);
+      source.failure = outage;
+
+      await caching.fetchStandings('270559', 2027);
+
+      expect(records.single.level, Level.INFO);
+      expect(records.single.loggerName, 'CachingEspnDataSource');
+      expect(records.single.message, contains('2027'));
+    });
+
+    test('note, en warning, une écriture refusée, avec l’erreur', () async {
+      final readOnly = CachingEspnDataSource(
+        inner: source,
+        store: _ReadOnlyStore(),
+      );
+
+      await readOnly.fetchStandings('270559', 2027);
+
+      expect(records.single.level, Level.WARNING);
+      expect(records.single.message, isNotEmpty);
+      expect(records.single.error, isA<Exception>());
+    });
+
+    test('ne note rien quand tout va bien', () async {
+      await caching.fetchStandings('270559', 2027);
+
+      expect(records, isEmpty);
+    });
   });
 }
