@@ -41,6 +41,8 @@ class _FakeExtractor implements Extractor {
 
   @override
   Future<void> extract(File archive, Directory into) async {
+    // Un fichier de plus, comme le reste du bundle : un dossier jamais vide.
+    File('${into.path}/app.so').writeAsStringSync('bundle');
     if (withRunSh) {
       File('${into.path}/run.sh').writeAsStringSync(archive.readAsStringSync());
     }
@@ -174,6 +176,80 @@ void main() {
     expect(badTags.read(), {'v2'});
   });
 
+  test('repart d’un dossier de préparation propre après une coupure', () async {
+    final staging = store.stagingDir('v2')..createSync(recursive: true);
+    File('${staging.path}/vieux').writeAsStringSync('reste');
+
+    expect(await updater().run(), UpdateOutcome.installed);
+
+    expect(File('${root.path}/opt/releases/v2/vieux').existsSync(), isFalse);
+  });
+
+  group('journal (journalctl -u rugbybox-updater)', () {
+    test('installée', () async {
+      await updater().run();
+      expect(logs, ['Bascule de v1 vers v2', 'Version v2 installée']);
+    });
+
+    test('déjà à jour', () async {
+      github.tag = 'v1';
+      await updater().run();
+      expect(logs, ['Déjà à jour (v1)']);
+    });
+
+    test('mauvaise version', () async {
+      badTags.add('v2');
+      await updater().run();
+      expect(logs, [
+        'Version v2 ignorée : elle n’a pas démarré la dernière fois',
+      ]);
+    });
+
+    test('retour en arrière', () async {
+      app.alive = (tag) => tag != 'v2';
+      await updater().run();
+      expect(logs, [
+        'Bascule de v1 vers v2',
+        'Version v2 muette : retour à v1',
+      ]);
+    });
+
+    test('réponse illisible', () async {
+      github.tag = null;
+      await updater().run();
+      expect(logs, [
+        'Dernière version introuvable : '
+            'FormatException: réponse de GitHub illisible',
+      ]);
+    });
+
+    test('archive sans run.sh', () async {
+      extractor.withRunSh = false;
+      await updater().run();
+      expect(logs, [
+        'Installation de v2 abandonnée : FormatException: archive sans run.sh',
+      ]);
+    });
+
+    test('première installation muette', () async {
+      final fresh = ReleaseStore(Directory('${root.path}/neuf'));
+      app = _FakeApp(fresh)..alive = (_) => false;
+      await Updater(
+        source: github,
+        store: fresh,
+        extractor: extractor,
+        app: app,
+        heartbeat: app,
+        badTags: badTags,
+        log: logs.add,
+      ).run();
+      expect(logs, [
+        'Bascule de rien vers v2',
+        'Version v2 muette, gardée faute de version précédente',
+      ]);
+    });
+  });
+
   group('échecs avant la bascule : rien ne change', () {
     Future<void> expectUntouched(UpdateOutcome expected) async {
       expect(await updater().run(), expected);
@@ -207,6 +283,21 @@ void main() {
   });
 
   group('BadTags', () {
+    test('ignore les lignes vides et les espaces', () {
+      badTags.file
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('  v2 \n\n   \nv3\n');
+
+      expect(badTags.read(), {'v2', 'v3'});
+    });
+
+    test('crée les dossiers manquants', () {
+      final nested = BadTags(File('${root.path}/a/b/c/mauvaises.txt'))
+        ..add('v2');
+
+      expect(nested.read(), {'v2'});
+    });
+
     test('vide sans fichier, puis se souvient des tags ajoutés', () {
       expect(badTags.read(), isEmpty);
 

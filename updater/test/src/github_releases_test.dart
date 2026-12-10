@@ -83,22 +83,29 @@ void main() {
   });
 
   group('GitHubReleases.download', () {
-    GitHubReleases serving({String? checksum, int archiveStatus = 200}) =>
-        GitHubReleases(
-          MockClient.streaming((request, _) async {
-            if (request.url == release.checksumUrl) {
-              return http.StreamedResponse(
-                Stream.value(utf8.encode('${checksum ?? digest}  a.tar.gz\n')),
-                200,
-              );
-            }
-            return http.StreamedResponse(
-              Stream.fromIterable([archive.sublist(0, 5), archive.sublist(5)]),
-              archiveStatus,
-            );
-          }),
-          repository: 'a/b',
+    var archiveRequests = 0;
+    setUp(() => archiveRequests = 0);
+
+    GitHubReleases serving({
+      String? checksum,
+      int archiveStatus = 200,
+      int checksumStatus = 200,
+    }) => GitHubReleases(
+      MockClient.streaming((request, _) async {
+        if (request.url == release.checksumUrl) {
+          return http.StreamedResponse(
+            Stream.value(utf8.encode('${checksum ?? digest}  a.tar.gz\n')),
+            checksumStatus,
+          );
+        }
+        archiveRequests++;
+        return http.StreamedResponse(
+          Stream.fromIterable([archive.sublist(0, 5), archive.sublist(5)]),
+          archiveStatus,
         );
+      }),
+      repository: 'a/b',
+    );
 
     test('écrit l’archive quand son empreinte est la bonne', () async {
       final file = File('${dir.path}/a.tar.gz');
@@ -118,10 +125,38 @@ void main() {
       expect(file.existsSync(), isFalse);
     });
 
-    test('refuse un fichier d’empreinte illisible', () async {
+    test('refuse un fichier d’empreinte illisible, sans télécharger', () async {
       await expectLater(
         serving(checksum: 'nimporte').download(release, File('${dir.path}/a')),
-        throwsA(isA<ChecksumException>()),
+        throwsA(
+          isA<ChecksumException>().having(
+            (e) => e.toString(),
+            'message',
+            'Empreinte refusée : fichier d’empreinte illisible',
+          ),
+        ),
+      );
+      expect(archiveRequests, 0);
+    });
+
+    test('lève une GitHubException si l’empreinte ne vient pas', () async {
+      await expectLater(
+        serving(checksumStatus: 404).download(release, File('${dir.path}/a')),
+        throwsA(isA<GitHubException>()),
+      );
+      expect(archiveRequests, 0);
+    });
+
+    test('le refus dit quelle empreinte était attendue et reçue', () async {
+      await expectLater(
+        serving(checksum: 'a' * 64).download(release, File('${dir.path}/a')),
+        throwsA(
+          isA<ChecksumException>().having(
+            (e) => e.message,
+            'message',
+            'attendue ${'a' * 64}, reçue $digest',
+          ),
+        ),
       );
     });
 

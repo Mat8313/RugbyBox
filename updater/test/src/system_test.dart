@@ -33,7 +33,17 @@ void main() {
         () => file.writeAsStringSync('ok'),
       );
 
+      final watch = Stopwatch()..start();
+
       expect(await heartbeat.waitForSignal(), isTrue);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+
+    test('attend 90 s, en regardant toutes les 2 s', () {
+      final heartbeat = FileHeartbeat(File('${dir.path}/heartbeat'));
+
+      expect(heartbeat.timeout, const Duration(seconds: 90));
+      expect(heartbeat.pollEvery, const Duration(seconds: 2));
     });
 
     test('faux si rien ne vient avant le délai', () async {
@@ -77,12 +87,42 @@ void main() {
 
       await expectLater(
         const TarExtractor().extract(archive, dir),
-        throwsA(isA<ProcessException>()),
+        throwsA(
+          isA<ProcessException>()
+              .having((e) => e.executable, 'executable', 'tar')
+              .having((e) => e.arguments, 'arguments', ['-xzf', archive.path])
+              .having((e) => e.message, 'message', isNotEmpty)
+              .having((e) => e.errorCode, 'errorCode', isNot(0)),
+        ),
       );
     });
   });
 
   group('SystemdApp', () {
+    test('ne dit rien quand tout va bien', () async {
+      final logs = <String>[];
+      final app = SystemdApp(
+        run: (_, _) async => ProcessResult(0, 0, '', ''),
+        log: logs.add,
+      );
+
+      await app.restart();
+
+      expect(logs, isEmpty);
+    });
+
+    test('sans systemctl : noté, sans lever', () async {
+      final logs = <String>[];
+      final app = SystemdApp(
+        run: (_, _) async => throw const ProcessException('systemctl', []),
+        log: logs.add,
+      );
+
+      await app.restart();
+
+      expect(logs.single, startsWith('systemctl introuvable : '));
+    });
+
     test('relance le service, et ne lève jamais', () async {
       final calls = <List<String>>[];
       final logs = <String>[];
