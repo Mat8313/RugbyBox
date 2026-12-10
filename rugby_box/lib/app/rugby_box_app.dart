@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/config/app_config.dart';
 import '../core/data/competitions.dart';
 import '../core/domain/competition.dart';
+import '../core/network/wifi_state.dart';
 import '../core/ui/app_colors.dart';
 import '../core/ui/box_palette.dart';
 import '../core/ui/vision_page.dart';
@@ -16,6 +17,7 @@ import '../features/settings/presentation/settings_notifier.dart';
 import '../features/settings/presentation/settings_page.dart';
 import '../features/standings/presentation/standings_notifier.dart';
 import '../features/standings/presentation/standings_screen.dart';
+import '../features/wifi/presentation/wifi_setup_page.dart';
 import 'day_night.dart';
 import 'home_carousel.dart';
 import 'touch_scroll_behavior.dart';
@@ -89,6 +91,12 @@ class _Home extends ConsumerWidget {
       multiplexProvider.select((matches) => matches.isNotEmpty),
     );
     final standings = ref.watch(standingsCompetitionsProvider);
+    final wifi = ref.watch(wifiStateProvider).value ?? WifiState.unknown;
+    // Sans réseau, rien d'autre à montrer : d'abord connecter la box. Pas
+    // d'appui long ici, les réglages attendront.
+    if (wifi.needsSetup) {
+      return Scaffold(body: WifiSetupPage(state: wifi));
+    }
 
     return Scaffold(
       body: GestureDetector(

@@ -9,6 +9,8 @@ import '../core/data/data_providers.dart';
 import '../core/data/espn/asset_espn_data_source.dart';
 import '../core/data/espn/caching_espn_data_source.dart';
 import '../core/data/espn/http_espn_data_source.dart';
+import '../core/network/default_wifi_state.dart';
+import '../core/network/wifi_state.dart';
 import '../core/storage/default_json_store.dart';
 import '../core/storage/heartbeat.dart';
 import '../core/storage/storage_providers.dart';
@@ -40,6 +42,9 @@ Future<void> bootstrap(
         jsonStoreProvider.overrideWithValue(store),
         initialSettingsProvider.overrideWithValue(settings),
         clockSyncCheckProvider.overrideWithValue(createDefaultClockSyncCheck()),
+        wifiStateReaderProvider.overrideWithValue(
+          createDefaultWifiStateReader(),
+        ),
         // Fichiers embarqués pour développer hors ligne, sinon la vraie API,
         // dont le dernier classement est gardé sur la carte.
         espnDataSourceProvider.overrideWithValue(
