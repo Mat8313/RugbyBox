@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/features/settings/data/settings_codec.dart';
 import 'package:rugby_box/features/settings/domain/settings.dart';
 
@@ -17,6 +18,7 @@ void main() {
       expect(settingsToJson(custom), {
         'favoriteTeamId': '25922',
         'orientation': 'portrait',
+        'followedCompetitionIds': defaultFollowedCompetitionIds.toList(),
       });
     });
   });
@@ -44,6 +46,40 @@ void main() {
 
     test('refuse un favori qui n’est pas un club connu', () {
       expect(settingsFromJson({'favoriteTeamId': '999999'}), const Settings());
+    });
+  });
+
+  group('compétitions suivies', () {
+    test('aller-retour', () {
+      const settings = Settings(followedCompetitionIds: {'270559', '180659'});
+      final json = settingsToJson(settings);
+
+      expect(json['followedCompetitionIds'], ['270559', '180659']);
+      expect(settingsFromJson(json), settings);
+    });
+
+    test('garde les ids connus et oublie les autres', () {
+      final settings = settingsFromJson({
+        'followedCompetitionIds': ['270559', '999', 42],
+      });
+
+      expect(settings.followedCompetitionIds, {'270559'});
+    });
+
+    test('absent, abîmé ou vide : celles par défaut', () {
+      for (final value in [
+        null,
+        'Top 14',
+        <Object>[],
+        ['999'],
+      ]) {
+        expect(
+          settingsFromJson({'followedCompetitionIds': value})
+              .followedCompetitionIds,
+          defaultFollowedCompetitionIds,
+          reason: '$value',
+        );
+      }
     });
   });
 }

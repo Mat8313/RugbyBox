@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../../core/data/competitions.dart';
+import '../../../core/domain/competition.dart';
 import '../../../core/storage/json_store.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../data/settings_codec.dart';
@@ -40,6 +42,19 @@ class SettingsNotifier extends Notifier<Settings> {
   Future<void> setOrientation(ScreenOrientation orientation) =>
       _update(state.copyWith(orientation: orientation));
 
+  /// Suit ou ne suit plus la compétition [id]. La dernière ne peut pas être
+  /// retirée : une box sans compétition n'afficherait rien.
+  Future<void> setCompetitionFollowed(String id, {required bool followed}) {
+    final ids = {...state.followedCompetitionIds};
+    if (followed) {
+      ids.add(id);
+    } else {
+      ids.remove(id);
+    }
+    if (ids.isEmpty) return Future.value();
+    return _update(state.copyWith(followedCompetitionIds: ids));
+  }
+
   /// Applique [next] tout de suite, puis l'enregistre.
   ///
   /// Une écriture ratée (carte pleine, en lecture seule) ne doit pas
@@ -56,3 +71,14 @@ class SettingsNotifier extends Notifier<Settings> {
     }
   }
 }
+
+/// Les compétitions suivies, dans l'ordre du catalogue.
+final followedCompetitionsProvider = Provider<List<Competition>>((ref) {
+  final ids = ref.watch(
+    settingsProvider.select((s) => s.followedCompetitionIds),
+  );
+  return [
+    for (final competition in allCompetitions)
+      if (ids.contains(competition.id)) competition,
+  ];
+});

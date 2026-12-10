@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
+import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/core/storage/json_store.dart';
 import 'package:rugby_box/core/storage/storage_providers.dart';
 import 'package:rugby_box/features/favorite/presentation/favorite_providers.dart';
@@ -112,6 +113,59 @@ void main() {
       await container.read(settingsProvider.notifier).setFavoriteTeam('25986');
 
       expect(container.read(favoriteTeamIdProvider), '25986');
+    });
+  });
+
+  group('SettingsNotifier, compétitions', () {
+    test('suit puis ne suit plus une compétition, et l’enregistre', () async {
+      final notifier = container.read(settingsProvider.notifier);
+
+      await notifier.setCompetitionFollowed('267979', followed: true);
+      expect(
+        container.read(settingsProvider).followedCompetitionIds,
+        contains('267979'),
+      );
+      await notifier.setCompetitionFollowed('267979', followed: false);
+
+      expect(
+        container.read(settingsProvider).followedCompetitionIds,
+        isNot(contains('267979')),
+      );
+      expect(store.writes, 2);
+    });
+
+    test('refuse de retirer la dernière compétition', () async {
+      final notifier = container.read(settingsProvider.notifier);
+      for (final id in defaultFollowedCompetitionIds.skip(1)) {
+        await notifier.setCompetitionFollowed(id, followed: false);
+      }
+
+      await notifier.setCompetitionFollowed(
+        defaultFollowedCompetitionIds.first,
+        followed: false,
+      );
+
+      expect(container.read(settingsProvider).followedCompetitionIds, {
+        defaultFollowedCompetitionIds.first,
+      });
+    });
+
+    test('followedCompetitionsProvider suit l’ordre du catalogue', () async {
+      await container
+          .read(settingsProvider.notifier)
+          .setCompetitionFollowed('267979', followed: true);
+
+      final followed = container.read(followedCompetitionsProvider);
+
+      expect(followed.first, top14);
+      expect(followed.map((c) => c.id), [
+        for (final c in allCompetitions)
+          if (container
+              .read(settingsProvider)
+              .followedCompetitionIds
+              .contains(c.id))
+            c.id,
+      ]);
     });
   });
 }

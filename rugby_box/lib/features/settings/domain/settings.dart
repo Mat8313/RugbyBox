@@ -1,3 +1,5 @@
+import '../../../core/data/competitions.dart';
+
 /// Sens dans lequel la box est posée.
 enum ScreenOrientation { landscape, portrait }
 
@@ -8,6 +10,7 @@ class Settings {
   const Settings({
     this.favoriteTeamId = defaultFavoriteTeamId,
     this.orientation = ScreenOrientation.landscape,
+    this.followedCompetitionIds = defaultFollowedCompetitionIds,
   });
 
   /// RC Toulon : l'équipe de départ, avant tout réglage.
@@ -18,22 +21,37 @@ class Settings {
 
   final ScreenOrientation orientation;
 
-  Settings copyWith({String? favoriteTeamId, ScreenOrientation? orientation}) =>
-      Settings(
-        favoriteTeamId: favoriteTeamId ?? this.favoriteTeamId,
-        orientation: orientation ?? this.orientation,
-      );
+  /// Ids ESPN des compétitions affichées. Jamais vide.
+  final Set<String> followedCompetitionIds;
+
+  Settings copyWith({
+    String? favoriteTeamId,
+    ScreenOrientation? orientation,
+    Set<String>? followedCompetitionIds,
+  }) => Settings(
+    favoriteTeamId: favoriteTeamId ?? this.favoriteTeamId,
+    orientation: orientation ?? this.orientation,
+    followedCompetitionIds:
+        followedCompetitionIds ?? this.followedCompetitionIds,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is Settings &&
       other.favoriteTeamId == favoriteTeamId &&
-      other.orientation == orientation;
+      other.orientation == orientation &&
+      other.followedCompetitionIds.length == followedCompetitionIds.length &&
+      other.followedCompetitionIds.containsAll(followedCompetitionIds);
 
   @override
-  int get hashCode => Object.hash(favoriteTeamId, orientation);
+  int get hashCode => Object.hash(
+    favoriteTeamId,
+    orientation,
+    Object.hashAllUnordered(followedCompetitionIds),
+  );
 
   @override
   String toString() =>
-      'Settings(favoriteTeamId: $favoriteTeamId, orientation: $orientation)';
+      'Settings(favoriteTeamId: $favoriteTeamId, orientation: $orientation, '
+      'followedCompetitionIds: $followedCompetitionIds)';
 }

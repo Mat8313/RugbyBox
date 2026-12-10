@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/features/settings/domain/settings.dart';
 
 void main() {
@@ -40,6 +41,27 @@ void main() {
     test('se décrit lisiblement dans les logs', () {
       expect(custom.toString(), contains('25922'));
       expect(custom.toString(), contains('portrait'));
+    });
+  });
+
+  group('Settings, compétitions suivies', () {
+    test('par défaut : celles du catalogue', () {
+      expect(
+        const Settings().followedCompetitionIds,
+        defaultFollowedCompetitionIds,
+      );
+    });
+
+    test('compte dans l’égalité et dans copyWith', () {
+      const a = Settings(followedCompetitionIds: {'270559'});
+      expect(a, isNot(const Settings()));
+      expect(a.copyWith(), a);
+      expect(const Settings().copyWith(followedCompetitionIds: {'270559'}), a);
+      expect(
+        a.hashCode,
+        const Settings(followedCompetitionIds: {'270559'}).hashCode,
+      );
+      expect(a.toString(), contains('270559'));
     });
   });
 }
