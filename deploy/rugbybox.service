@@ -1,0 +1,34 @@
+# Service de l'app RugbyBox, installé par install.sh dans
+# /etc/systemd/system/. Journal : journalctl -u rugbybox -f
+
+[Unit]
+Description=RugbyBox, affichage rugby (flutter-pi)
+# Pas d'attente du réseau ni de l'heure : l'app démarre tout de suite,
+# montre le dernier classement gardé, et attend elle-même la synchro NTP
+# (fichier /run/systemd/timesync/synchronized) avant de demander les matchs.
+After=systemd-user-sessions.service
+# L'app prend l'écran : pas d'invite de connexion sur la console.
+Conflicts=getty@tty1.service
+After=getty@tty1.service
+
+[Service]
+Type=simple
+User=rugby
+Group=rugby
+# render : le GPU (/dev/dri) ; video : l'écran ; input : le tactile.
+SupplementaryGroups=render video input
+# /var/lib/rugbybox, créé et donné à rugby par systemd : réglages et
+# dernier classement. L'app le lit dans STATE_DIRECTORY.
+StateDirectory=rugbybox
+# Chaque version est un dossier avec run.sh ; « current » est un lien
+# symbolique vers la version active (contrat des mises à jour OTA).
+ExecStart=/opt/rugbybox/current/run.sh
+Restart=always
+RestartSec=5
+# Pas de boucle infinie si une version plante au démarrage : 5 échecs en
+# 2 minutes et systemd arrête d'essayer (visible dans journalctl).
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Install]
+WantedBy=multi-user.target

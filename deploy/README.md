@@ -1,0 +1,45 @@
+# Déploiement sur le Raspberry Pi
+
+| Fichier | Rôle |
+|---|---|
+| `rugbybox.service` | Service systemd : lance l'app au démarrage, la relance si elle plante, lui donne `/var/lib/rugbybox` (réglages, dernier classement). |
+| `run.sh` | Copié dans chaque version : lance flutter-pi avec les bonnes options (`--pixel-ratio 1.5 -r 90`). |
+| `install.sh` | À lancer **une fois** sur le Pi (`sudo`) : dossiers, service, synchro NTP, démarrage silencieux. |
+| `deploy.ps1` | Depuis le PC : construit, copie une nouvelle version, bascule, relance. `-Rollback` revient à la précédente. |
+
+## Organisation sur le Pi
+
+```
+/opt/rugbybox/
+├── current -> releases/20261210-221500-ab522ad   (lien symbolique)
+└── releases/
+    ├── 20261208-…/   (les 3 dernières versions sont gardées)
+    └── 20261210-…/   app.so, libflutter_engine.so, icudtl.dat, run.sh…
+/var/lib/rugbybox/
+├── reglages.json                 (favori, orientation)
+└── classement_270559_2027.json   (dernier classement valide)
+```
+
+## Première installation
+
+Depuis `RugbyBox/` sur le PC :
+
+```powershell
+scp -r deploy rugby@rugbybox.local:~/deploy
+ssh rugby@rugbybox.local "sudo sh ~/deploy/install.sh"
+.\deploy\deploy.ps1
+ssh rugby@rugbybox.local "sudo reboot"
+```
+
+## Au quotidien
+
+```powershell
+.\deploy\deploy.ps1                 # construit et installe
+ssh rugby@rugbybox.local "journalctl -u rugbybox -f"   # le journal
+.\deploy\deploy.ps1 -Rollback       # revient à la version précédente
+```
+
+## Réglages cachés
+
+Un **appui long** n'importe où sur l'écran ouvre les réglages (équipe
+favorite, sens de la box). Ils sont gardés dans `/var/lib/rugbybox/reglages.json`.
