@@ -10,6 +10,7 @@ import '../core/data/espn/asset_espn_data_source.dart';
 import '../core/data/espn/caching_espn_data_source.dart';
 import '../core/data/espn/http_espn_data_source.dart';
 import '../core/storage/default_json_store.dart';
+import '../core/storage/heartbeat.dart';
 import '../core/storage/storage_providers.dart';
 import '../core/time/clock_sync.dart';
 import '../core/time/default_clock_sync.dart';
@@ -53,6 +54,8 @@ Future<void> bootstrap(
       child: app,
     ),
   );
+  // Après le premier affichage : la version tient debout.
+  WidgetsBinding.instance.addPostFrameCallback((_) => writeHeartbeat(store));
 }
 
 /// Le seul écouteur des logs : une ligne par entrée sur la sortie standard,
