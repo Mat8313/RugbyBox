@@ -40,14 +40,32 @@ void main() {
   });
 
   group('UpcomingMatchesNotifier', () {
-    test('demande les 7 jours qui suivent aujourd’hui, dans l’ordre', () async {
+    test(
+      'demande les 14 jours qui suivent aujourd’hui, dans l’ordre',
+      () async {
+        final container = containerAt(nowUtc);
+
+        await container.read(upcomingMatchesProvider.future);
+
+        expect(source.requestedDays, [
+          for (var day = 11; day <= 24; day++) DateTime.utc(2026, 12, day),
+        ]);
+      },
+    );
+
+    test('voit par-dessus un week-end européen (journée à J+9)', () async {
+      // Vu le 10/12/2026 : coupes d'Europe les 12-13, Top 14 le 19.
+      source = DailyDataSource(
+        scoreboardFileByDay: {
+          DateTime.utc(2026, 12, 19): 'scoreboard_top14_2026-09-20.json',
+        },
+        standingsFile: 'standings_top14_2027.json',
+      );
       final container = containerAt(nowUtc);
 
-      await container.read(upcomingMatchesProvider.future);
+      final matches = await container.read(upcomingMatchesProvider.future);
 
-      expect(source.requestedDays, [
-        for (var day = 11; day <= 17; day++) DateTime.utc(2026, 12, day),
-      ]);
+      expect(matches, isNotEmpty);
     });
 
     test('compte les jours à partir d’aujourd’hui à Paris', () async {

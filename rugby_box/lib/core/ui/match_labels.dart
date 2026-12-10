@@ -21,3 +21,47 @@ String kickoffLabel(Match match) {
   String twoDigits(int n) => n.toString().padLeft(2, '0');
   return '${twoDigits(time.hour)}:${twoDigits(time.minute)}';
 }
+
+const _shortWeekdays = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
+const _weekdays = [
+  'Lundi',
+  'Mardi',
+  'Mercredi',
+  'Jeudi',
+  'Vendredi',
+  'Samedi',
+  'Dimanche',
+];
+const _months = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
+
+/// Le jour du coup d'envoi [kickoffUtc] à Paris, en court : « sam. 12 ».
+///
+/// Fait à la main : le paquet `intl` pèserait plus lourd que ces trois
+/// listes, et l'app ne parle que français.
+String shortDayLabel(DateTime kickoffUtc) {
+  final day = parisTime(kickoffUtc);
+  return '${_shortWeekdays[day.weekday - 1]} ${day.day}';
+}
+
+/// Le jour du coup d'envoi [kickoffUtc] vu depuis [nowUtc], à Paris :
+/// « Aujourd’hui », « Demain », sinon « Samedi 12 décembre ».
+String longDayLabel(DateTime kickoffUtc, DateTime nowUtc) {
+  final day = parisDay(kickoffUtc);
+  final daysAway = day.difference(parisDay(nowUtc)).inDays;
+  if (daysAway == 0) return 'Aujourd’hui';
+  if (daysAway == 1) return 'Demain';
+  return '${_weekdays[day.weekday - 1]} ${day.day} ${_months[day.month - 1]}';
+}

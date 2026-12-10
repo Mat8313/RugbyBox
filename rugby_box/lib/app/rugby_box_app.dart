@@ -87,7 +87,7 @@ class _Home extends StatelessWidget {
             const HomeCarousel(
               pages: [
                 FavoritePage(),
-                _ThemedPage(title: 'Matchs du jour', child: MatchesScreen()),
+                _MatchesPage(),
                 _ThemedPage(title: 'Classement', child: StandingsScreen()),
               ],
             ),
@@ -113,6 +113,20 @@ class _ThemedPage extends ConsumerWidget {
       title: title,
       accent: ref.watch(favoriteAccentProvider),
       child: child,
+    );
+  }
+}
+
+/// La page Journée : son titre change quand elle montre la prochaine
+/// journée.
+class _MatchesPage extends ConsumerWidget {
+  const _MatchesPage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return _ThemedPage(
+      title: ref.watch(matchesTitleProvider),
+      child: const MatchesScreen(),
     );
   }
 }

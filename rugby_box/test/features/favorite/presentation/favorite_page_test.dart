@@ -5,6 +5,7 @@ import 'package:rugby_box/core/data/data_providers.dart';
 import 'package:rugby_box/core/domain/match.dart';
 import 'package:rugby_box/core/domain/standing_row.dart';
 import 'package:rugby_box/core/domain/team.dart';
+import 'package:rugby_box/core/time/clock_sync.dart';
 import 'package:rugby_box/core/ui/box_palette.dart';
 import 'package:rugby_box/features/favorite/presentation/favorite_page.dart';
 import 'package:rugby_box/features/favorite/presentation/favorite_providers.dart';
@@ -46,6 +47,7 @@ Future<void> _pumpPage(
   required Match? match,
   Size size = const Size(853, 480),
   AsyncValue<Match?>? matchState,
+  Match? next,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -56,6 +58,9 @@ Future<void> _pumpPage(
       overrides: [
         favoriteMatchProvider.overrideWithValue(matchState ?? AsyncData(match)),
         favoriteStandingProvider.overrideWithValue(const AsyncData(_standing)),
+        nextFavoriteMatchProvider.overrideWithValue(next),
+        // Jeudi 10/12/2026 à Paris.
+        clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 10, 19)),
       ],
       child: MaterialApp(
         theme: ThemeData(extensions: const [BoxPalette.day]),
@@ -109,6 +114,44 @@ void main() {
     expect(find.text('3e'), findsOneWidget);
   });
 
+  testWidgets('Sans match : la date et l’adversaire du prochain', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      match: null,
+      // Samedi 12/12 à 16 h 35, à Vannes.
+      next: _live.copyWith(
+        kickoffUtc: DateTime.utc(2026, 12, 12, 15, 35),
+        status: MatchStatus.planned,
+        phase: null,
+        homeTeam: _vannes,
+        awayTeam: _toulon,
+      ),
+    );
+
+    expect(find.text('PROCHAIN MATCH'), findsOneWidget);
+    expect(find.text('Samedi 12 décembre · 16:35'), findsOneWidget);
+    expect(find.text('à RC Vannes'), findsOneWidget);
+  });
+
+  testWidgets('Sans match : un prochain à domicile se dit « contre »', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      match: null,
+      next: _live.copyWith(
+        kickoffUtc: DateTime.utc(2026, 12, 11, 19),
+        status: MatchStatus.planned,
+        phase: null,
+      ),
+    );
+
+    expect(find.text('Demain · 20:00'), findsOneWidget);
+    expect(find.text('contre RC Vannes'), findsOneWidget);
+  });
+
   testWidgets('Matchs en panne : pas de « pas de match » mensonger', (
     tester,
   ) async {
@@ -141,9 +184,17 @@ void main() {
       ('en direct', _live),
       ('avant le match', _live.copyWith(status: MatchStatus.planned)),
       ('sans match', null),
+      ('sans match, prochain connu', null),
     ]) {
       testWidgets('Tient dans l’écran en $name, $state', (tester) async {
-        await _pumpPage(tester, match: match, size: size);
+        await _pumpPage(
+          tester,
+          match: match,
+          size: size,
+          next: state.contains('prochain')
+              ? _live.copyWith(status: MatchStatus.planned)
+              : null,
+        );
 
         expect(tester.takeException(), isNull);
       });

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/domain/match.dart';
+import '../../../core/time/clock_sync.dart';
 import '../../../core/ui/app_colors.dart';
 import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/centered_message.dart';
@@ -11,6 +12,23 @@ import '../../../core/ui/club_badge.dart';
 import '../../../core/ui/match_labels.dart';
 import '../../favorite/presentation/favorite_providers.dart';
 import 'matches_notifier.dart';
+import 'upcoming_matches_notifier.dart';
+
+/// Le titre de la page : « Matchs du jour », ou la prochaine journée et
+/// son jour quand on la montre à la place (aucun match aujourd'hui).
+///
+/// Dans le titre plutôt qu'au-dessus de la liste : une journée de 7 matchs
+/// garde toute la hauteur et tient sans défiler.
+final matchesTitleProvider = Provider<String>((ref) {
+  const today = 'Matchs du jour';
+  if (ref.watch(matchesProvider) case AsyncData(value: [])) {
+    final round = ref.watch(nextRoundProvider).value ?? const [];
+    if (round.isEmpty) return today;
+    final nowUtc = ref.watch(clockProvider)();
+    return 'Prochaine journée · ${longDayLabel(round.first.kickoffUtc, nowUtc)}';
+  }
+  return today;
+});
 
 /// La liste des matchs du jour, avec chargement et erreur.
 class MatchesScreen extends ConsumerWidget {
@@ -27,9 +45,7 @@ class MatchesScreen extends ConsumerWidget {
     return switch (matches) {
       // Liste vide : jour sans match (trêve, semaine sans journée). Sans ce
       // cas, l'écran resterait vide et ferait croire à une panne.
-      AsyncValue(value: []) => const CenteredMessage(
-        'Pas de match aujourd’hui.',
-      ),
+      AsyncValue(value: []) => const _NoMatchToday(),
       // Des matchs, même anciens : on les montre (erreur douce).
       AsyncValue(:final value?) => _MatchList(
         value,
@@ -51,6 +67,32 @@ class MatchesScreen extends ConsumerWidget {
   }
 }
 
+/// Pas de match aujourd'hui : on montre la prochaine journée si on la
+/// connaît, sinon un simple message (jamais de roue : il n'y a rien à
+/// attendre pour aujourd'hui).
+class _NoMatchToday extends ConsumerWidget {
+  const _NoMatchToday();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final round = ref.watch(nextRoundProvider).value ?? const [];
+    if (round.isEmpty) {
+      return const CenteredMessage('Pas de match aujourd’hui.');
+    }
+
+    final favoriteId = ref.watch(favoriteTeamIdProvider);
+    final accent = ref.watch(favoriteAccentProvider) ?? AppColors.highlight;
+
+    // Le jour est dans le titre de la page (matchesTitleProvider).
+    return _MatchList(
+      round,
+      favoriteId: favoriteId,
+      accent: accent,
+      showDay: true,
+    );
+  }
+}
+
 /// Les matchs, qui se partagent toute la hauteur : une journée de 4 matchs
 /// remplit l'écran autant qu'une journée de 7, sans laisser de vide en bas.
 ///
@@ -61,11 +103,15 @@ class _MatchList extends StatelessWidget {
     this.matches, {
     required this.favoriteId,
     required this.accent,
+    this.showDay = false,
   });
 
   final List<Match> matches;
   final String favoriteId;
   final Color accent;
+
+  /// Matchs d'un autre jour : le jour remplace « À venir ».
+  final bool showDay;
 
   static const _gap = 8.0;
 
@@ -83,6 +129,7 @@ class _MatchList extends StatelessWidget {
         Widget tile(Match match) => MatchTile(
           match,
           compact: compact,
+          showDay: showDay,
           highlightColor:
               match.homeTeam.id == favoriteId || match.awayTeam.id == favoriteId
               ? accent
@@ -121,11 +168,15 @@ class MatchTile extends StatelessWidget {
     this.match, {
     super.key,
     this.compact = false,
+    this.showDay = false,
     this.highlightColor,
   });
 
   final Match match;
   final bool compact;
+
+  /// Avant le coup d'envoi, le jour (« sam. 12 ») au lieu de « À venir ».
+  final bool showDay;
 
   /// Match du favori : fond teinté à ses couleurs. `null` pour les autres.
   final Color? highlightColor;
@@ -143,15 +194,18 @@ class MatchTile extends StatelessWidget {
         color: tint,
         borderRadius: BorderRadius.circular(14),
       ),
-      child: compact ? _CompactLayout(match) : _WideLayout(match),
+      child: compact
+          ? _CompactLayout(match, showDay: showDay)
+          : _WideLayout(match, showDay: showDay),
     );
   }
 }
 
 class _WideLayout extends StatelessWidget {
-  const _WideLayout(this.match);
+  const _WideLayout(this.match, {required this.showDay});
 
   final Match match;
+  final bool showDay;
 
   @override
   Widget build(BuildContext context) {
@@ -166,7 +220,10 @@ class _WideLayout extends StatelessWidget {
             fit: BoxFit.scaleDown,
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              children: [_Score(match, fontSize: 22), _StatusLabel(match)],
+              children: [
+                _Score(match, fontSize: 22),
+                _StatusLabel(match, showDay: showDay),
+              ],
             ),
           ),
         ),
@@ -177,9 +234,10 @@ class _WideLayout extends StatelessWidget {
 }
 
 class _CompactLayout extends StatelessWidget {
-  const _CompactLayout(this.match);
+  const _CompactLayout(this.match, {required this.showDay});
 
   final Match match;
+  final bool showDay;
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +270,7 @@ class _CompactLayout extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 if (!match.status.hasScore) _Score(match, fontSize: 20),
-                _StatusLabel(match),
+                _StatusLabel(match, showDay: showDay),
               ],
             ),
           ),
@@ -333,15 +391,18 @@ class _Score extends StatelessWidget {
 
 /// La petite ligne d'état. En direct : un point et la phase, en rouge.
 class _StatusLabel extends StatelessWidget {
-  const _StatusLabel(this.match);
+  const _StatusLabel(this.match, {required this.showDay});
 
   final Match match;
+  final bool showDay;
 
   @override
   Widget build(BuildContext context) {
     final palette = BoxPalette.of(context);
     final isLive = match.status == MatchStatus.inProgress;
-    final label = matchStatusLabel(match);
+    final label = showDay && match.status == MatchStatus.planned
+        ? shortDayLabel(match.kickoffUtc)
+        : matchStatusLabel(match);
 
     return Row(
       mainAxisSize: MainAxisSize.min,

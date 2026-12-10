@@ -6,6 +6,7 @@ import '../../../core/data/data_providers.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/time/clock_sync.dart';
 import '../../../core/time/paris_time.dart';
+import '../domain/next_round.dart';
 import 'matches_notifier.dart';
 
 /// Les matchs des [upcomingDays] jours qui suivent aujourd'hui, du plus
@@ -20,9 +21,16 @@ final upcomingMatchesProvider =
       retry: retryMatches,
     );
 
-/// Combien de jours on regarde après aujourd'hui : une semaine couvre
-/// toujours la journée suivante du Top 14.
-const upcomingDays = 7;
+/// Les matchs de la prochaine journée, tirés des matchs à venir.
+final nextRoundProvider = Provider<AsyncValue<List<Match>>>(
+  (ref) => ref.watch(upcomingMatchesProvider).whenData(nextRound),
+);
+
+/// Combien de jours on regarde après aujourd'hui. Deux semaines : entre
+/// deux journées de Top 14 peut tomber un week-end de coupe d'Europe (vu
+/// le 10/12/2026 : prochaine journée à J+9). ESPN ne donne pas de plage de
+/// dates pour le rugby : un appel par jour.
+const upcomingDays = 14;
 
 /// Des matchs à venir ne bougent pas : un rafraîchissement lent suffit.
 const upcomingRefresh = Duration(minutes: 30);
@@ -42,7 +50,7 @@ class UpcomingMatchesNotifier extends AsyncNotifier<List<Match>> {
     // ne croise jamais de changement d'heure.
     final today = parisDay(nowUtc);
 
-    // Un jour après l'autre : 7 petits appels espacés plutôt qu'une rafale,
+    // Un jour après l'autre : 14 petits appels espacés plutôt qu'une rafale,
     // et la liste sort déjà triée par jour.
     final matches = <Match>[];
     for (var i = 1; i <= upcomingDays; i++) {

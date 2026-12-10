@@ -5,6 +5,7 @@ import '../../../core/domain/match.dart';
 import '../../../core/domain/standing_row.dart';
 import '../../../core/ui/club_colors.dart';
 import '../../fixtures/presentation/matches_notifier.dart';
+import '../../fixtures/presentation/upcoming_matches_notifier.dart';
 import '../../settings/presentation/settings_notifier.dart';
 import '../../standings/presentation/standings_notifier.dart';
 import '../domain/favorite_match.dart';
@@ -27,6 +28,15 @@ final favoriteMatchProvider = Provider<AsyncValue<Match?>>((ref) {
   return ref
       .watch(matchesProvider)
       .whenData((matches) => findFavoriteMatch(matches, teamId));
+});
+
+/// Le prochain match du favori dans les jours qui viennent (`null` s'il
+/// n'en a pas, ou tant qu'on ne le sait pas) : la page du favori l'annonce
+/// les jours où il ne joue pas.
+final nextFavoriteMatchProvider = Provider<Match?>((ref) {
+  final teamId = ref.watch(favoriteTeamIdProvider);
+  final upcoming = ref.watch(upcomingMatchesProvider).value;
+  return upcoming == null ? null : findFavoriteMatch(upcoming, teamId);
 });
 
 /// La ligne du favori au classement (`null` s'il n'y figure pas).

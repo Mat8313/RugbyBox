@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/domain/standing_row.dart';
 import '../../../core/domain/team.dart';
+import '../../../core/time/clock_sync.dart';
 import '../../../core/ui/app_colors.dart';
 import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/club_badge.dart';
@@ -24,6 +25,7 @@ class FavoritePage extends ConsumerWidget {
     final asyncMatch = ref.watch(favoriteMatchProvider);
     final asyncStanding = ref.watch(favoriteStandingProvider);
     final teamId = ref.watch(favoriteTeamIdProvider);
+    final next = ref.watch(nextFavoriteMatchProvider);
 
     final match = asyncMatch.value;
     final standing = asyncStanding.value;
@@ -56,11 +58,13 @@ class FavoritePage extends ConsumerWidget {
                       ? _LandscapeLayout(
                           favorite: favorite,
                           match: match,
+                          next: next,
                           tiles: tiles.take(3).toList(),
                         )
                       : _PortraitLayout(
                           favorite: favorite,
                           match: match,
+                          next: next,
                           tiles: tiles,
                         );
                 },
@@ -120,11 +124,15 @@ class _LandscapeLayout extends StatelessWidget {
   const _LandscapeLayout({
     required this.favorite,
     required this.match,
+    required this.next,
     required this.tiles,
   });
 
   final Team favorite;
   final Match? match;
+
+  /// Le prochain match, annoncé quand [match] est `null`.
+  final Match? next;
   final List<_TileData> tiles;
 
   @override
@@ -139,7 +147,7 @@ class _LandscapeLayout extends StatelessWidget {
           _Header(match),
           Expanded(
             child: match == null
-                ? _NoMatch(favorite)
+                ? _NoMatch(favorite, next: next)
                 : Row(
                     children: [
                       Expanded(flex: 2, child: _TeamColumn(match.homeTeam)),
@@ -161,11 +169,15 @@ class _PortraitLayout extends StatelessWidget {
   const _PortraitLayout({
     required this.favorite,
     required this.match,
+    required this.next,
     required this.tiles,
   });
 
   final Team favorite;
   final Match? match;
+
+  /// Le prochain match, annoncé quand [match] est `null`.
+  final Match? next;
   final List<_TileData> tiles;
 
   @override
@@ -182,7 +194,7 @@ class _PortraitLayout extends StatelessWidget {
             // Écran plus petit que prévu (autre `--pixel-ratio`) : le bloc
             // rapetisse au lieu de déborder sur l'en-tête et les tuiles.
             child: match == null
-                ? _NoMatch(favorite)
+                ? _NoMatch(favorite, next: next)
                 : LayoutBuilder(
                     builder: (context, constraints) => FittedBox(
                       fit: BoxFit.scaleDown,
@@ -412,32 +424,89 @@ class _TeamLine extends StatelessWidget {
   }
 }
 
-/// Le favori ne joue pas aujourd'hui : sa pastille, en grand.
+/// Le favori ne joue pas aujourd'hui : sa pastille, en grand, et son
+/// prochain match s'il est connu.
+///
+/// `FittedBox` : sur un écran plus petit que prévu, le bloc rapetisse au
+/// lieu de déborder sur l'en-tête et les tuiles.
 class _NoMatch extends StatelessWidget {
-  const _NoMatch(this.favorite);
+  const _NoMatch(this.favorite, {required this.next});
 
   final Team favorite;
+  final Match? next;
 
   @override
   Widget build(BuildContext context) {
     final palette = BoxPalette.of(context);
+    final next = this.next;
 
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        ClubBadge(favorite, size: 96),
-        const SizedBox(height: 18),
-        Text(
-          favorite.name.toUpperCase(),
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: palette.foreground,
-            fontSize: 18,
-            fontWeight: FontWeight.w500,
-            letterSpacing: 3,
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ClubBadge(favorite, size: 96),
+          const SizedBox(height: 18),
+          Text(
+            favorite.name.toUpperCase(),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: palette.foreground,
+              fontSize: 18,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 3,
+            ),
           ),
-        ),
-      ],
+          if (next != null) _NextMatch(next, favoriteId: favorite.id),
+        ],
+      ),
+    );
+  }
+}
+
+/// « Prochain match », sa date et son adversaire.
+class _NextMatch extends ConsumerWidget {
+  const _NextMatch(this.match, {required this.favoriteId});
+
+  final Match match;
+  final String favoriteId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = BoxPalette.of(context);
+    final nowUtc = ref.watch(clockProvider)();
+    final atHome = match.homeTeam.id == favoriteId;
+    final opponent = atHome ? match.awayTeam : match.homeTeam;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        children: [
+          Text(
+            'PROCHAIN MATCH',
+            style: TextStyle(
+              color: palette.muted,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.2,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${longDayLabel(match.kickoffUtc, nowUtc)} · ${kickoffLabel(match)}',
+            style: TextStyle(
+              color: palette.foreground,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            atHome ? 'contre ${opponent.name}' : 'à ${opponent.name}',
+            style: TextStyle(color: palette.muted, fontSize: 15),
+          ),
+        ],
+      ),
     );
   }
 }

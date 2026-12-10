@@ -29,3 +29,10 @@ final clockSyncCheckProvider = Provider<ClockSyncCheck>(
   (ref) =>
       () => true,
 );
+
+/// L'heure UTC courante, pour les libellés (« Demain »). Remplaçable dans
+/// les tests widget.
+final clockProvider = Provider<DateTime Function()>(
+  (ref) =>
+      () => DateTime.now().toUtc(),
+);
