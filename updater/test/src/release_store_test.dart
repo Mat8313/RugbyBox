@@ -41,7 +41,32 @@ void main() {
       release('v1');
       await store.switchTo('v1');
 
-      await expectLater(store.switchTo('v9'), throwsA(isA<StateError>()));
+      await expectLater(
+        store.switchTo('v9'),
+        throwsA(
+          isA<StateError>().having((e) => e.message, 'message', contains('v9')),
+        ),
+      );
+      expect(store.currentTag(), 'v1');
+    });
+
+    test(
+      'switchTo passe outre un current.new laissé par une coupure',
+      () async {
+        release('v1');
+        release('v2');
+        Link('${root.path}/current.new').createSync('${root.path}/releases/v1');
+
+        await store.switchTo('v2');
+
+        expect(store.currentTag(), 'v2');
+      },
+    );
+
+    test('lit un lien current posé à la main, avec / final', () {
+      release('v1');
+      Link('${root.path}/current').createSync('${root.path}/releases/v1/');
+
       expect(store.currentTag(), 'v1');
     });
 

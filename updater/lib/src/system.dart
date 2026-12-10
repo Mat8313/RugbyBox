@@ -55,7 +55,7 @@ class SystemdApp implements AppControl {
 }
 
 /// Le signal de vie : un fichier que l'app écrit après son premier
-/// affichage (`/var/lib/rugbybox/heartbeat`).
+/// affichage (`/var/lib/rugbybox/heartbeat.json`).
 ///
 /// On l'efface avant de relancer l'app, puis on attend qu'il réapparaisse :
 /// pas de comparaison d'heures, fragile sur un Pi dont l'horloge peut être

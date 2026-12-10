@@ -20,7 +20,10 @@ class UpdaterConfig {
     return UpdaterConfig(
       repository: read('RUGBYBOX_REPOSITORY', 'Mat8313/RugbyBox'),
       installRoot: read('RUGBYBOX_ROOT', '/opt/rugbybox'),
-      heartbeatFile: read('RUGBYBOX_HEARTBEAT', '/var/lib/rugbybox/heartbeat'),
+      heartbeatFile: read(
+        'RUGBYBOX_HEARTBEAT',
+        '/var/lib/rugbybox/heartbeat.json',
+      ),
       badTagsFile: '$state/mauvaises_versions.txt',
     );
   }

@@ -9,7 +9,7 @@ void main() {
 
       expect(config.repository, 'Mat8313/RugbyBox');
       expect(config.installRoot, '/opt/rugbybox');
-      expect(config.heartbeatFile, '/var/lib/rugbybox/heartbeat');
+      expect(config.heartbeatFile, '/var/lib/rugbybox/heartbeat.json');
       expect(
         config.badTagsFile,
         '/var/lib/rugbybox-updater/mauvaises_versions.txt',

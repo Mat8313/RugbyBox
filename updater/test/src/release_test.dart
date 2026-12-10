@@ -88,6 +88,7 @@ void main() {
     test('lit le format de sha256sum', () {
       expect(parseChecksum('$hex  rugbybox-arm64.tar.gz\n'), hex);
       expect(parseChecksum(hex.toUpperCase()), hex);
+      expect(parseChecksum('\n  $hex  rugbybox-arm64.tar.gz'), hex);
     });
 
     test('rend null pour autre chose qu’une empreinte SHA-256', () {
