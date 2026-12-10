@@ -48,6 +48,10 @@ class BadTags {
   }
 }
 
+/// Vrai pour une version publiée par GitHub Actions (tags `v…`), faux pour
+/// une version posée à la main par `deploy.ps1` (`20261210-221500-ab522ad`).
+bool isReleaseTag(String tag) => tag.startsWith('v');
+
 /// Ce qu'a donné un passage de l'updater.
 enum UpdateOutcome {
   /// La version active est déjà la dernière.
@@ -55,6 +59,9 @@ enum UpdateOutcome {
 
   /// La dernière version a déjà échoué une fois : on ne la retente pas.
   skippedBad,
+
+  /// La version active a été posée à la main : on la laisse.
+  skippedManual,
 
   /// Nouvelle version installée, et l'app a donné signe de vie.
   installed,
@@ -81,6 +88,7 @@ class Updater {
     required this.heartbeat,
     required this.badTags,
     this.log = print,
+    this.force = false,
   });
 
   final ReleaseSource source;
@@ -93,8 +101,19 @@ class Updater {
   /// Une ligne par étape : sur le Pi, la sortie standard va dans journald.
   final void Function(String message) log;
 
+  /// Remplace aussi une version posée à la main (`--force`).
+  final bool force;
+
   Future<UpdateOutcome> run() async {
     final current = store.currentTag();
+    // Une version de développement ne doit pas disparaître dans la nuit.
+    if (current != null && !isReleaseTag(current) && !force) {
+      log(
+        'Version $current posée à la main : pas de mise à jour '
+        '(rugbybox-updater --force pour reprendre)',
+      );
+      return UpdateOutcome.skippedManual;
+    }
 
     final Release release;
     try {

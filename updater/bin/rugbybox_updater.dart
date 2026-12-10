@@ -9,7 +9,9 @@ import 'package:rugbybox_updater/src/updater.dart';
 
 /// Un passage de mise à jour, lancé chaque nuit par
 /// `rugbybox-updater.timer` (voir `deploy/`).
-Future<void> main() async {
+///
+/// `--force` remplace aussi une version posée à la main par `deploy.ps1`.
+Future<void> main(List<String> arguments) async {
   final config = UpdaterConfig.fromEnvironment(Platform.environment);
   final client = http.Client();
   try {
@@ -21,6 +23,7 @@ Future<void> main() async {
       app: SystemdApp(),
       heartbeat: heartbeat,
       badTags: BadTags(File(config.badTagsFile)),
+      force: arguments.contains('--force'),
     ).run();
     exitCode = exitCodeFor(outcome);
   } finally {

@@ -46,7 +46,8 @@ class UpdaterConfig {
 int exitCodeFor(UpdateOutcome outcome) => switch (outcome) {
   UpdateOutcome.upToDate ||
   UpdateOutcome.installed ||
-  UpdateOutcome.skippedBad => 0,
+  UpdateOutcome.skippedBad ||
+  UpdateOutcome.skippedManual => 0,
   UpdateOutcome.rolledBack ||
   UpdateOutcome.installedWithoutSignal ||
   UpdateOutcome.failed => 1,

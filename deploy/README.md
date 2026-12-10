@@ -82,5 +82,18 @@ ssh rugby@rugbybox.local "sudo systemctl start rugbybox-updater"    # tout de su
 ssh rugby@rugbybox.local "journalctl -u rugbybox-updater"           # ce qu'il a fait
 ```
 
-`deploy.ps1` reste utilisable à côté : l'updater remplacera sa version par
-la dernière release la nuit suivante (son nom de dossier n'est pas un tag).
+### Avec `deploy.ps1`
+
+Une version posée à la main (dossier `20261210-…`, pas un tag `v…`)
+**suspend les mises à jour** : l'updater la laisse en place chaque nuit,
+pour qu'un essai en cours ne disparaisse pas à 4 h. Pour revenir aux
+releases :
+
+```powershell
+ssh rugby@rugbybox.local "sudo /opt/rugbybox/updater/rugbybox-updater --force"
+```
+
+Il installe la dernière release ; la version manuelle reste à côté (une
+seule précédente est gardée), et les nuits suivantes reprennent normalement.
+**Avant d'offrir la box**, vérifier que la version active est bien une
+release : `readlink /opt/rugbybox/current` doit finir par `v…`.

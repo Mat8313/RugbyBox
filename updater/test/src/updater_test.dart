@@ -92,7 +92,7 @@ void main() {
     logs = [];
   });
 
-  Updater updater() => Updater(
+  Updater updater({bool force = false}) => Updater(
     source: github,
     store: store,
     extractor: extractor,
@@ -100,7 +100,57 @@ void main() {
     heartbeat: app,
     badTags: badTags,
     log: logs.add,
+    force: force,
   );
+
+  group('version posée à la main (deploy.ps1)', () {
+    const manual = '20261210-221500-ab522ad';
+
+    setUp(() async {
+      Directory('${root.path}/opt/releases/$manual').createSync();
+      File('${root.path}/opt/releases/$manual/run.sh').writeAsStringSync('dev');
+      await store.switchTo(manual);
+    });
+
+    test('n’y touche pas, sans même interroger GitHub', () async {
+      github.latestError = StateError('GitHub ne devait pas être appelé');
+
+      expect(await updater().run(), UpdateOutcome.skippedManual);
+      expect(store.currentTag(), manual);
+      expect(app.restarts, isEmpty);
+      expect(logs, [
+        'Version $manual posée à la main : pas de mise à jour '
+            '(rugbybox-updater --force pour reprendre)',
+      ]);
+    });
+
+    test('sans rien préciser, la version manuelle est protégée', () async {
+      final outcome = await Updater(
+        source: github,
+        store: store,
+        extractor: extractor,
+        app: app,
+        heartbeat: app,
+        badTags: badTags,
+        log: logs.add,
+      ).run();
+
+      expect(outcome, UpdateOutcome.skippedManual);
+    });
+
+    test('--force installe la dernière release et garde la manuelle', () async {
+      expect(await updater(force: true).run(), UpdateOutcome.installed);
+
+      expect(store.currentTag(), 'v2');
+      expect(store.has(manual), isTrue);
+    });
+
+    test('une release se reconnaît à son v', () {
+      expect(isReleaseTag('v2026.12.11'), isTrue);
+      expect(isReleaseTag(manual), isFalse);
+      expect(isReleaseTag('V2'), isFalse);
+    });
+  });
 
   test('déjà à jour : ne télécharge rien', () async {
     github.tag = 'v1';

@@ -31,12 +31,13 @@ function Invoke-Pi([string]$command) {
 }
 
 if ($Rollback) {
-  # L'avant-dernière version (par ordre de nom = ordre de date).
+  # La plus récente après l'active, par date (-t) : les noms mélangent
+  # « 2026… » (deploy.ps1) et « v… » (releases), leur ordre ne dit rien.
   Invoke-Pi @'
 set -e
 cd /opt/rugbybox/releases
 current=$(basename "$(readlink -f /opt/rugbybox/current)")
-previous=$(ls -1 | grep -v -x "$current" | tail -n 1)
+previous=$(ls -1t | grep -v -x "$current" | head -n 1)
 [ -n "$previous" ] || { echo "Aucune version précédente"; exit 1; }
 ln -sfn "/opt/rugbybox/releases/$previous" /opt/rugbybox/current
 sudo systemctl restart rugbybox
@@ -72,7 +73,11 @@ sed -i 's/\r$//' $target/run.sh
 chmod +x $target/run.sh
 ln -sfn $target /opt/rugbybox/current
 sudo systemctl restart rugbybox
+# Les 3 plus récentes par date (-t), pas par nom : « 2026… » se trie avant
+# « v… », et un tri par nom effacerait la version qu'on vient de poser.
 # sudo : les versions posées par l'updater (root) appartiennent à root.
-cd /opt/rugbybox/releases && ls -1 | head -n -3 | xargs -r sudo rm -rf
+cd /opt/rugbybox/releases && ls -1t | tail -n +4 | xargs -r sudo rm -rf
 echo "Version active : $version"
+echo "Mises à jour nocturnes suspendues tant qu'elle reste active"
+echo "(reprendre : sudo /opt/rugbybox/updater/rugbybox-updater --force)"
 "@

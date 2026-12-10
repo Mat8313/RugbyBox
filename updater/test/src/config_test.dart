@@ -46,6 +46,7 @@ void main() {
       expect(exitCodeFor(UpdateOutcome.upToDate), 0);
       expect(exitCodeFor(UpdateOutcome.installed), 0);
       expect(exitCodeFor(UpdateOutcome.skippedBad), 0);
+      expect(exitCodeFor(UpdateOutcome.skippedManual), 0);
       expect(exitCodeFor(UpdateOutcome.rolledBack), 1);
       expect(exitCodeFor(UpdateOutcome.installedWithoutSignal), 1);
       expect(exitCodeFor(UpdateOutcome.failed), 1);
