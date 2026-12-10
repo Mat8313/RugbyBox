@@ -45,7 +45,28 @@ systemctl enable --now rugbybox-updater.timer
 # 4. La synchro NTP (l'app attend son fichier « synchronized »).
 systemctl enable --now systemd-timesyncd.service
 
-# 5. Démarrage silencieux : pas de texte de démarrage, pas de curseur sur
+# 5. Le Wi-Fi sans clavier : comitup (paquet Debian) diffuse le Wi-Fi
+#    « RugbyBox » quand aucun réseau connu ne répond, et prévient l'app par
+#    wifi-callback.sh. Le Wi-Fi déjà configuré (Raspberry Pi Imager) reste
+#    essayé en premier.
+if ! dpkg -s comitup >/dev/null 2>&1; then
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y comitup
+fi
+install -d -o root -g root /usr/local/lib/rugbybox
+tr -d '\r' < "$here/wifi-callback.sh" > /usr/local/lib/rugbybox/wifi-callback.sh
+# Propriétaire root : comitup lance le script sous son propriétaire.
+chown root:root /usr/local/lib/rugbybox/wifi-callback.sh
+chmod 755 /usr/local/lib/rugbybox/wifi-callback.sh
+if [ ! -f /etc/comitup.conf.avant-rugbybox ] && [ -f /etc/comitup.conf ]; then
+  cp /etc/comitup.conf /etc/comitup.conf.avant-rugbybox
+fi
+tr -d '\r' < "$here/comitup.conf" > /etc/comitup.conf
+chmod 644 /etc/comitup.conf
+systemctl enable comitup.service
+systemctl restart comitup.service
+
+# 6. Démarrage silencieux : pas de texte de démarrage, pas de curseur sur
 #    l'écran. On ne touche cmdline.txt qu'une fois (marqueur « quiet »).
 cmdline=/boot/firmware/cmdline.txt
 if [ -f "$cmdline" ] && ! grep -q 'quiet' "$cmdline"; then

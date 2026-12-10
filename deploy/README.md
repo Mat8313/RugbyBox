@@ -4,8 +4,9 @@
 |---|---|
 | `rugbybox.service` | Service systemd : lance l'app au démarrage, la relance si elle plante, lui donne `/var/lib/rugbybox` (réglages, dernier classement). |
 | `run.sh` | Copié dans chaque version : lance flutter-pi avec les bonnes options (`--pixel-ratio 1.5 -r 90`). |
-| `install.sh` | À lancer **une fois** sur le Pi (`sudo`) : dossiers, service, synchro NTP, démarrage silencieux. |
+| `install.sh` | À lancer **une fois** sur le Pi (`sudo`) : dossiers, service, updater, synchro NTP, comitup, démarrage silencieux. |
 | `deploy.ps1` | Depuis le PC : construit, copie une nouvelle version, bascule, relance. `-Rollback` revient à la précédente. |
+| `comitup.conf`, `wifi-callback.sh` | Wi-Fi sans clavier : sans réseau connu, la box diffuse « RugbyBox » et l'app montre la marche à suivre. |
 | `rugbybox-updater.service` / `.timer` | Mise à jour automatique chaque nuit vers 4 h depuis les releases GitHub (programme dans `updater/`). |
 
 ## Organisation sur le Pi
@@ -17,6 +18,8 @@
     ├── 20261208-…/   (les 3 dernières versions sont gardées)
     └── 20261210-…/   app.so, libflutter_engine.so, icudtl.dat, run.sh…
 /opt/rugbybox/updater/rugbybox-updater   (programme de mise à jour)
+/usr/local/lib/rugbybox/wifi-callback.sh (prévient l'app des états de comitup)
+/run/rugbybox-wifi/state                 (état du Wi-Fi, en mémoire)
 /var/lib/rugbybox/
 ├── reglages.json                 (favori, orientation)
 ├── classement_270559_2027.json   (dernier classement valide)
@@ -48,6 +51,33 @@ ssh rugby@rugbybox.local "sudo reboot"
 ssh rugby@rugbybox.local "journalctl -u rugbybox -f"   # le journal
 .\deploy\deploy.ps1 -Rollback       # revient à la version précédente
 ```
+
+## Wi-Fi (portail captif)
+
+Pour qui reçoit la box : rien à configurer à l'avance. Au démarrage,
+comitup essaie les Wi-Fi déjà connus ; sinon :
+
+1. la box diffuse un Wi-Fi ouvert **« RugbyBox »**, et l'écran affiche un
+   QR code et la marche à suivre ;
+2. on le rejoint avec un téléphone : la page de choix s'ouvre (sinon,
+   `http://10.41.0.1`) ;
+3. on choisit son Wi-Fi et son mot de passe ; la box s'y connecte, retient
+   le réseau, et l'écran revient au rugby.
+
+Le Wi-Fi configuré dans Raspberry Pi Imager reste connu : chez soi, rien
+ne change. **Pour essayer le portail** sans déménager la box, débrancher la
+box-internet (ou éteindre son Wi-Fi) quelques minutes, puis redémarrer la
+box : « RugbyBox » apparaît.
+
+```powershell
+ssh rugby@rugbybox.local "cat /run/rugbybox-wifi/state"        # HOTSPOT, CONNECTING ou CONNECTED
+ssh rugby@rugbybox.local "journalctl -u comitup -n 50"          # ce qu'a fait comitup
+ssh rugby@rugbybox.local "nmcli connection show"                # les Wi-Fi retenus
+```
+
+⚠️ Tant que la box est en mode « RugbyBox », elle n'est plus sur le réseau
+de la maison : le SSH ne répond plus. Pour la reprendre en main, la
+reconnecter par le portail (ou brancher un câble Ethernet).
 
 ## Réglages cachés
 
