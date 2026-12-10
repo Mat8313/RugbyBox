@@ -3,11 +3,22 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/data_providers.dart';
+import '../../../core/data/multi_competition.dart';
+import '../../../core/data/rugby_repository.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/time/clock_sync.dart';
 import '../../../core/time/paris_time.dart';
+import '../../settings/presentation/settings_notifier.dart';
 
-/// Les matchs du jour, avec leur état de chargement.
+/// Les repositories des compétitions suivies, dans l'ordre du catalogue.
+/// Un changement de réglage relance le notifier qui les lit.
+List<RugbyRepository> followedRepositories(Ref ref) => [
+  for (final competition in ref.watch(followedCompetitionsProvider))
+    ref.watch(rugbyRepositoryProvider(competition)),
+];
+
+/// Les matchs du jour de toutes les compétitions suivies, avec leur état de
+/// chargement.
 ///
 /// L'écran lit `ref.watch(matchesProvider)` et reçoit un `AsyncValue` :
 /// chargement, données ou erreur.
@@ -72,8 +83,7 @@ Duration refreshDelay(List<Match> matches, DateTime nowUtc) {
 class MatchesNotifier extends AsyncNotifier<List<Match>> {
   @override
   Future<List<Match>> build() async {
-    final repository = ref.watch(rugbyRepositoryProvider);
-    final nowUtc = repository.now();
+    final nowUtc = ref.watch(clockProvider)();
 
     // Heure fausse au démarrage (trop ancienne, ou celle du dernier arrêt
     // remise par timesyncd) : on ne demande rien, `retryMatches` relance
@@ -82,7 +92,10 @@ class MatchesNotifier extends AsyncNotifier<List<Match>> {
       throw ClockNotSyncedException(nowUtc);
     }
 
-    final matches = await repository.fetchMatches(parisDay(nowUtc));
+    final matches = await fetchMatchesOfAll(
+      followedRepositories(ref),
+      parisDay(nowUtc),
+    );
 
     // Relance `build` plus tard. Si le provider est détruit ou relancé
     // avant, le minuteur est annulé : jamais deux minuteurs à la fois.

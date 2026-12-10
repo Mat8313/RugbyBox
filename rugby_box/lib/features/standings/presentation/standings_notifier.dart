@@ -1,27 +1,34 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/data_providers.dart';
+import '../../../core/domain/competition.dart';
 import '../../../core/domain/standing_row.dart';
 import '../../../core/time/paris_time.dart';
 import '../../fixtures/presentation/matches_notifier.dart';
 
-/// Le classement de la saison en cours, trié du 1er au dernier.
+/// Le classement de la saison en cours d'une compétition, trié par poule
+/// puis du 1er au dernier (vide pour une compétition sans classement).
 ///
 /// Même règle de réessai que les matchs : une panne prévue est relancée
 /// toutes les minutes, un bug reste visible.
 final standingsProvider =
-    AsyncNotifierProvider<StandingsNotifier, List<StandingRow>>(
-      StandingsNotifier.new,
-      retry: retryMatches,
-    );
+    AsyncNotifierProvider.family<
+      StandingsNotifier,
+      List<StandingRow>,
+      Competition
+    >(StandingsNotifier.new, retry: retryMatches);
 
 /// Lit le classement auprès du repository, et le relit chaque fois que les
 /// matchs se rafraîchissent : c'est `fetchMatches` qui met le cache à jour
 /// quand un match se termine.
 class StandingsNotifier extends AsyncNotifier<List<StandingRow>> {
+  StandingsNotifier(this.competition);
+
+  final Competition competition;
+
   @override
   Future<List<StandingRow>> build() async {
-    final repository = ref.watch(rugbyRepositoryProvider);
+    final repository = ref.watch(rugbyRepositoryProvider(competition));
     final nowUtc = repository.now();
 
     // Heure fausse au démarrage : mauvaise saison, on attend NTP.

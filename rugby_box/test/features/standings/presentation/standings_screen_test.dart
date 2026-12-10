@@ -24,7 +24,7 @@ Future<MemoryDataSource> _realStandings(WidgetTester tester) async {
     () => const FixtureDataSource(
       scoreboardFile: '',
       standingsFile: 'standings_top14_2027.json',
-    ).fetchStandings('', 0),
+    ).fetchStandings(fixtureLeague, 0),
   );
   return MemoryDataSource(
     EspnScoreboardDto.fromJson({'events': <Object>[]}),

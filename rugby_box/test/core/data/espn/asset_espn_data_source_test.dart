@@ -19,4 +19,12 @@ void main() {
 
     expect(standings.children, isNotEmpty);
   });
+
+  test('ne répond que pour le Top 14 : pas de doublons des matchs', () async {
+    final scoreboard = await source.fetchScoreboard('271937', DateTime(2026));
+    final standings = await source.fetchStandings('271937', 2027);
+
+    expect(scoreboard.events, isEmpty);
+    expect(standings.children, isEmpty);
+  });
 }

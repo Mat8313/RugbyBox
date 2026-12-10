@@ -86,6 +86,7 @@ void main() {
     inner: const FixtureDataSource(
       scoreboardFile: 'scoreboard_top14_2026-09-26.json',
       standingsFile: 'standings_top14_2027.json',
+      league: null,
     ),
   );
 
@@ -493,6 +494,7 @@ void main() {
         dataSource: const FixtureDataSource(
           scoreboardFile: 'scoreboard_top14_2026-09-26.json',
           standingsFile: 'standings_champions_cup_2027.json',
+          league: null,
         ),
         competition: competitionById('271937')!,
       );

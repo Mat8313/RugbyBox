@@ -52,8 +52,8 @@ void main() {
     );
     final source = (await tester.runAsync(
       () async => MemoryDataSource(
-        await files.fetchScoreboard('', DateTime(0)),
-        await files.fetchStandings('', 0),
+        await files.fetchScoreboard(fixtureLeague, DateTime(0)),
+        await files.fetchStandings(fixtureLeague, 0),
       ),
     ))!;
 
@@ -68,7 +68,7 @@ void main() {
       () => const FixtureDataSource(
         scoreboardFile: '',
         standingsFile: 'standings_top14_2027.json',
-      ).fetchStandings('', 0),
+      ).fetchStandings(fixtureLeague, 0),
     ))!;
     final emptyDay = EspnScoreboardDto.fromJson({'events': <Object>[]});
 
@@ -86,7 +86,7 @@ void main() {
       () => const FixtureDataSource(
         scoreboardFile: '',
         standingsFile: 'standings_top14_2027.json',
-      ).fetchStandings('', 0),
+      ).fetchStandings(fixtureLeague, 0),
     ))!;
     final emptyDay = EspnScoreboardDto.fromJson({'events': <Object>[]});
     Match match(String id, DateTime kickoffUtc, String home, String away) =>

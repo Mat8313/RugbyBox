@@ -42,11 +42,14 @@ void main() {
       overrides: [espnDataSourceProvider.overrideWithValue(source)],
     );
     standingsStates = [];
-    container.listen(standingsProvider, (_, next) => standingsStates.add(next));
+    container.listen(
+      standingsProvider(top14),
+      (_, next) => standingsStates.add(next),
+    );
     // Les matchs d'abord : sinon leur premier chargement relancerait le
     // classement pendant le test.
     await container.read(matchesProvider.future);
-    await container.read(standingsProvider.future);
+    await container.read(standingsProvider(top14).future);
     standingsStates.clear();
   });
 
@@ -61,7 +64,7 @@ void main() {
     while (!settled(container.read(matchesProvider))) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
-    await container.read(standingsProvider.future);
+    await container.read(standingsProvider(top14).future);
   }
 
   /// Nombre de relectures du classement depuis le premier chargement.
@@ -70,7 +73,7 @@ void main() {
 
   group('StandingsNotifier', () {
     test('rend les 14 lignes du classement, triées', () async {
-      final rows = await container.read(standingsProvider.future);
+      final rows = await container.read(standingsProvider(top14).future);
 
       expect(rows.map((row) => row.rank), [for (var i = 1; i <= 14; i++) i]);
     });
@@ -81,7 +84,7 @@ void main() {
       // Une seule fois : l'état intermédiaire du rafraîchissement des
       // matchs (AsyncData en chargement) ne compte pas.
       expect(standingsReloads(), 1);
-      expect(container.read(standingsProvider).hasValue, isTrue);
+      expect(container.read(standingsProvider(top14)).hasValue, isTrue);
     });
 
     test('ne bouge pas quand le scoreboard tombe en panne', () async {
@@ -91,7 +94,7 @@ void main() {
 
       expect(container.read(matchesProvider).hasError, isTrue);
       expect(standingsReloads(), 0);
-      expect(container.read(standingsProvider).value, hasLength(14));
+      expect(container.read(standingsProvider(top14)).value, hasLength(14));
     });
   });
 }

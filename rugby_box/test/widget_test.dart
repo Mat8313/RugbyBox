@@ -27,8 +27,8 @@ Future<MemoryDataSource> _realData(WidgetTester tester) async {
   );
   return (await tester.runAsync(
     () async => MemoryDataSource(
-      await files.fetchScoreboard('', DateTime(0)),
-      await files.fetchStandings('', 0),
+      await files.fetchScoreboard(fixtureLeague, DateTime(0)),
+      await files.fetchStandings(fixtureLeague, 0),
     ),
   ))!;
 }

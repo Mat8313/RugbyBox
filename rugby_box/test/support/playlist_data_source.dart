@@ -17,6 +17,7 @@ class PlaylistDataSource({
     String leagueId,
     DateTime day,
   ) async {
+    if (leagueId != fixtureLeague) return emptyScoreboard;
     if (_next >= scoreboardFiles.length) {
       throw StateError('Playlist épuisée (${scoreboardFiles.length} fichiers)');
     }
@@ -26,5 +27,7 @@ class PlaylistDataSource({
 
   @override
   Future<EspnStandingsDto> fetchStandings(String leagueId, int season) async =>
-      EspnStandingsDto.fromJson(await readEspnFixture(standingsFile));
+      leagueId != fixtureLeague
+      ? emptyStandings
+      : EspnStandingsDto.fromJson(await readEspnFixture(standingsFile));
 }

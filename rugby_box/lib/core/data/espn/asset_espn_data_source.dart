@@ -6,7 +6,9 @@ import 'espn_data_source.dart';
 import 'espn_dtos.dart';
 
 /// Source fictive : rend des réponses ESPN enregistrées, embarquées dans
-/// l'app (`assets/mock/espn/`), quels que soient la ligue et le jour.
+/// l'app (`assets/mock/espn/`), quel que soit le jour. Seul le Top 14
+/// répond : les autres ligues sont vides, sinon chaque match apparaîtrait
+/// une fois par compétition suivie.
 ///
 /// Sert au mode « données fictives » (`AppConfig.useMockData`), pour
 /// développer sans réseau et toujours avec les mêmes matchs.
@@ -17,16 +19,21 @@ class const AssetEspnDataSource({
   static const _folder = 'assets/mock/espn';
   static const _scoreboardFile = 'scoreboard_top14_2026-09-26_17-45.json';
   static const _standingsFile = 'standings_top14_2027.json';
+  static const _league = '270559';
 
   @override
   Future<EspnScoreboardDto> fetchScoreboard(
     String leagueId,
     DateTime day,
-  ) async => EspnScoreboardDto.fromJson(await _readJson(_scoreboardFile));
+  ) async => leagueId == _league
+      ? EspnScoreboardDto.fromJson(await _readJson(_scoreboardFile))
+      : const EspnScoreboardDto(events: []);
 
   @override
   Future<EspnStandingsDto> fetchStandings(String leagueId, int season) async =>
-      EspnStandingsDto.fromJson(await _readJson(_standingsFile));
+      leagueId == _league
+      ? EspnStandingsDto.fromJson(await _readJson(_standingsFile))
+      : const EspnStandingsDto(children: []);
 
   /// Lit le fichier [file] de [_folder] et le décode en JSON.
   Future<Map<String, dynamic>> _readJson(String file) async {

@@ -1,6 +1,7 @@
 import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/competitions.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/domain/standing_row.dart';
 import '../../../core/ui/club_colors.dart';
@@ -39,11 +40,12 @@ final nextFavoriteMatchProvider = Provider<Match?>((ref) {
   return upcoming == null ? null : findFavoriteMatch(upcoming, teamId);
 });
 
-/// La ligne du favori au classement (`null` s'il n'y figure pas).
+/// La ligne du favori au classement du Top 14 (`null` s'il n'y figure
+/// pas) : les favoris possibles sont les clubs du Top 14.
 final favoriteStandingProvider = Provider<AsyncValue<StandingRow?>>((ref) {
   final teamId = ref.watch(favoriteTeamIdProvider);
   return ref
-      .watch(standingsProvider)
+      .watch(standingsProvider(top14))
       .whenData(
         (rows) => rows.where((row) => row.team.id == teamId).firstOrNull,
       );

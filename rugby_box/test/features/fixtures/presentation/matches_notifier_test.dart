@@ -7,6 +7,8 @@ import 'package:rugby_box/core/domain/team.dart';
 import 'package:rugby_box/core/time/clock_sync.dart';
 import 'package:rugby_box/core/time/paris_time.dart';
 import 'package:rugby_box/features/fixtures/presentation/matches_notifier.dart';
+import 'package:rugby_box/features/settings/domain/settings.dart';
+import 'package:rugby_box/features/settings/presentation/settings_notifier.dart';
 
 import '../../../support/fixture_data_source.dart';
 
@@ -106,6 +108,34 @@ void main() {
 
       expect(matches, isNotEmpty);
       expect(container.read(matchesProvider).hasValue, isTrue);
+    });
+
+    test('réunit les compétitions suivies, et suit le réglage', () async {
+      final container = ProviderContainer.test(
+        overrides: [
+          espnDataSourceProvider.overrideWithValue(
+            const FixtureDataSource(
+              scoreboardFile: 'scoreboard_top14_2026-09-20.json',
+              standingsFile: 'standings_top14_2027.json',
+              league: null, // même match pour chaque ligue
+            ),
+          ),
+          initialSettingsProvider.overrideWithValue(
+            const Settings(followedCompetitionIds: {'270559', '271937'}),
+          ),
+        ],
+      );
+      container.listen(matchesProvider, (_, _) {});
+
+      final both = await container.read(matchesProvider.future);
+      expect(both.map((m) => m.competition.id), ['270559', '271937']);
+
+      await container
+          .read(settingsProvider.notifier)
+          .setCompetitionFollowed('271937', followed: false);
+      final topOnly = await container.read(matchesProvider.future);
+
+      expect(topOnly.map((m) => m.competition.id), ['270559']);
     });
 
     test('attend la synchro NTP, même avec une heure plausible', () async {

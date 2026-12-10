@@ -18,13 +18,8 @@ void main() {
   ProviderContainer containerAt(DateTime now, {bool synced = true}) =>
       ProviderContainer.test(
         overrides: [
-          rugbyRepositoryProvider.overrideWithValue(
-            RugbyRepository(
-              dataSource: source,
-              competition: top14,
-              now: () => now,
-            ),
-          ),
+          espnDataSourceProvider.overrideWithValue(source),
+          clockProvider.overrideWithValue(() => now),
           clockSyncCheckProvider.overrideWithValue(() => synced),
         ],
       );

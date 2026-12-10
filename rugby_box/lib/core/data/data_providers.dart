@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'competitions.dart';
+import '../domain/competition.dart';
+import '../time/clock_sync.dart';
 import 'espn/espn_data_source.dart';
 import 'rugby_repository.dart';
 
@@ -16,11 +17,16 @@ final espnDataSourceProvider = Provider<EspnDataSource>(
   ),
 );
 
-/// Le repository du Top 14. Une seule instance pour toute la vie de l'app :
-/// c'est elle qui garde le cache des classements.
-final rugbyRepositoryProvider = Provider<RugbyRepository>((ref) {
+/// Le repository de chaque compétition. Une seule instance par compétition
+/// pour toute la vie de l'app : c'est elle qui garde le cache de son
+/// classement.
+final rugbyRepositoryProvider = Provider.family<RugbyRepository, Competition>((
+  ref,
+  competition,
+) {
   return RugbyRepository(
     dataSource: ref.watch(espnDataSourceProvider),
-    competition: top14,
+    competition: competition,
+    now: ref.watch(clockProvider),
   );
 });

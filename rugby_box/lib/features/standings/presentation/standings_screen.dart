@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/competitions.dart';
+import '../../../core/domain/competition.dart';
 import '../../../core/domain/standing_row.dart';
 import '../../../core/ui/app_colors.dart';
 import '../../../core/ui/box_palette.dart';
@@ -11,11 +13,13 @@ import 'standings_notifier.dart';
 
 /// Le classement : rang, équipe, matchs joués, différence, points.
 class StandingsScreen extends ConsumerWidget {
-  const StandingsScreen({super.key});
+  const StandingsScreen({super.key, this.competition = top14});
+
+  final Competition competition;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final standings = ref.watch(standingsProvider);
+    final standings = ref.watch(standingsProvider(competition));
     final favoriteId = ref.watch(favoriteTeamIdProvider);
     final accent = ref.watch(favoriteAccentProvider) ?? AppColors.highlight;
 

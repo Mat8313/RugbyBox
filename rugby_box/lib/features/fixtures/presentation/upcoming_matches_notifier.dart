@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/data/data_providers.dart';
+import '../../../core/data/multi_competition.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/time/clock_sync.dart';
 import '../../../core/time/paris_time.dart';
@@ -40,8 +40,8 @@ const upcomingRefresh = Duration(minutes: 30);
 class UpcomingMatchesNotifier extends AsyncNotifier<List<Match>> {
   @override
   Future<List<Match>> build() async {
-    final repository = ref.watch(rugbyRepositoryProvider);
-    final nowUtc = repository.now();
+    final repositories = followedRepositories(ref);
+    final nowUtc = ref.watch(clockProvider)();
     if (!isClockPlausible(nowUtc) || !ref.read(clockSyncCheckProvider)()) {
       throw ClockNotSyncedException(nowUtc);
     }
@@ -55,7 +55,7 @@ class UpcomingMatchesNotifier extends AsyncNotifier<List<Match>> {
     final matches = <Match>[];
     for (var i = 1; i <= upcomingDays; i++) {
       matches.addAll(
-        await repository.fetchMatches(today.add(Duration(days: i))),
+        await fetchMatchesOfAll(repositories, today.add(Duration(days: i))),
       );
     }
 
