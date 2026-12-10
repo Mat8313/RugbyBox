@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/data_providers.dart';
 import '../../../core/domain/match.dart';
+import '../../../core/time/clock_sync.dart';
 import '../../../core/time/paris_time.dart';
 
 /// Les matchs du jour, avec leur état de chargement.
@@ -74,9 +75,12 @@ class MatchesNotifier extends AsyncNotifier<List<Match>> {
     final repository = ref.watch(rugbyRepositoryProvider);
     final nowUtc = repository.now();
 
-    // Heure fausse au démarrage : on ne demande rien, `retryMatches` relance
+    // Heure fausse au démarrage (trop ancienne, ou celle du dernier arrêt
+    // remise par timesyncd) : on ne demande rien, `retryMatches` relance
     // dans 1 min, le temps que NTP mette l'horloge à l'heure.
-    if (!isClockPlausible(nowUtc)) throw ClockNotSyncedException(nowUtc);
+    if (!isClockPlausible(nowUtc) || !ref.read(clockSyncCheckProvider)()) {
+      throw ClockNotSyncedException(nowUtc);
+    }
 
     final matches = await repository.fetchMatches(parisDay(nowUtc));
 

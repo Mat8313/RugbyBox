@@ -11,6 +11,8 @@ import '../core/data/espn/caching_espn_data_source.dart';
 import '../core/data/espn/http_espn_data_source.dart';
 import '../core/storage/default_json_store.dart';
 import '../core/storage/storage_providers.dart';
+import '../core/time/clock_sync.dart';
+import '../core/time/default_clock_sync.dart';
 import '../features/settings/presentation/settings_notifier.dart';
 import 'rugby_box_app.dart';
 
@@ -36,6 +38,7 @@ Future<void> bootstrap(
         appConfigProvider.overrideWithValue(config),
         jsonStoreProvider.overrideWithValue(store),
         initialSettingsProvider.overrideWithValue(settings),
+        clockSyncCheckProvider.overrideWithValue(createDefaultClockSyncCheck()),
         // Fichiers embarqués pour développer hors ligne, sinon la vraie API,
         // dont le dernier classement est gardé sur la carte.
         espnDataSourceProvider.overrideWithValue(

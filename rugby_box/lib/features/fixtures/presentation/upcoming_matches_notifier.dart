@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/data_providers.dart';
 import '../../../core/domain/match.dart';
+import '../../../core/time/clock_sync.dart';
 import '../../../core/time/paris_time.dart';
 import 'matches_notifier.dart';
 
@@ -33,7 +34,9 @@ class UpcomingMatchesNotifier extends AsyncNotifier<List<Match>> {
   Future<List<Match>> build() async {
     final repository = ref.watch(rugbyRepositoryProvider);
     final nowUtc = repository.now();
-    if (!isClockPlausible(nowUtc)) throw ClockNotSyncedException(nowUtc);
+    if (!isClockPlausible(nowUtc) || !ref.read(clockSyncCheckProvider)()) {
+      throw ClockNotSyncedException(nowUtc);
+    }
 
     // Minuit UTC porteur des chiffres de Paris : ajouter des jours entiers
     // ne croise jamais de changement d'heure.

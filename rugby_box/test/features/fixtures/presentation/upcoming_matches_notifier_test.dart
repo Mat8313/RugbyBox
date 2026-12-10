@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rugby_box/core/data/data_providers.dart';
 import 'package:rugby_box/core/data/rugby_repository.dart';
+import 'package:rugby_box/core/time/clock_sync.dart';
 import 'package:rugby_box/core/time/paris_time.dart';
 import 'package:rugby_box/features/fixtures/presentation/upcoming_matches_notifier.dart';
 
@@ -14,13 +15,19 @@ void main() {
 
   late DailyDataSource source;
 
-  ProviderContainer containerAt(DateTime now) => ProviderContainer.test(
-    overrides: [
-      rugbyRepositoryProvider.overrideWithValue(
-        RugbyRepository(dataSource: source, competition: top14, now: () => now),
-      ),
-    ],
-  );
+  ProviderContainer containerAt(DateTime now, {bool synced = true}) =>
+      ProviderContainer.test(
+        overrides: [
+          rugbyRepositoryProvider.overrideWithValue(
+            RugbyRepository(
+              dataSource: source,
+              competition: top14,
+              now: () => now,
+            ),
+          ),
+          clockSyncCheckProvider.overrideWithValue(() => synced),
+        ],
+      );
 
   setUp(() {
     source = DailyDataSource(
@@ -77,6 +84,17 @@ void main() {
       }
 
       expect(states.last.error, isA<ClockNotSyncedException>());
+      expect(source.requestedDays, isEmpty);
+    });
+
+    test('attend la synchro NTP, même avec une heure plausible', () async {
+      final container = containerAt(nowUtc, synced: false);
+      container.listen(upcomingMatchesProvider, (_, _) {});
+
+      while (!container.read(upcomingMatchesProvider).hasError) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
       expect(source.requestedDays, isEmpty);
     });
   });

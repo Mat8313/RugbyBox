@@ -4,6 +4,8 @@ import 'package:rugby_box/core/data/data_providers.dart';
 import 'package:rugby_box/core/data/rugby_repository.dart';
 import 'package:rugby_box/core/domain/match.dart';
 import 'package:rugby_box/core/domain/team.dart';
+import 'package:rugby_box/core/time/clock_sync.dart';
+import 'package:rugby_box/core/time/paris_time.dart';
 import 'package:rugby_box/features/fixtures/presentation/matches_notifier.dart';
 
 import '../../../support/fixture_data_source.dart';
@@ -104,6 +106,30 @@ void main() {
 
       expect(matches, isNotEmpty);
       expect(container.read(matchesProvider).hasValue, isTrue);
+    });
+
+    test('attend la synchro NTP, même avec une heure plausible', () async {
+      final container = ProviderContainer.test(
+        overrides: [
+          espnDataSourceProvider.overrideWithValue(
+            const FixtureDataSource(
+              scoreboardFile: 'scoreboard_top14_2026-09-20.json',
+              standingsFile: 'standings_top14_2027.json',
+            ),
+          ),
+          clockSyncCheckProvider.overrideWithValue(() => false),
+        ],
+      );
+      container.listen(matchesProvider, (_, _) {});
+
+      while (!container.read(matchesProvider).hasError) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(
+        container.read(matchesProvider).error,
+        isA<ClockNotSyncedException>(),
+      );
     });
   });
 }
