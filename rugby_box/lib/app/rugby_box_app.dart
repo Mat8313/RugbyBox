@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config/app_config.dart';
+import '../core/data/competitions.dart';
+import '../core/domain/competition.dart';
 import '../core/ui/app_colors.dart';
 import '../core/ui/box_palette.dart';
 import '../core/ui/vision_page.dart';
@@ -12,6 +14,7 @@ import '../features/multiplex/presentation/multiplex_page.dart';
 import '../features/settings/domain/settings.dart';
 import '../features/settings/presentation/settings_notifier.dart';
 import '../features/settings/presentation/settings_page.dart';
+import '../features/standings/presentation/standings_notifier.dart';
 import '../features/standings/presentation/standings_screen.dart';
 import 'day_night.dart';
 import 'home_carousel.dart';
@@ -74,7 +77,7 @@ class RugbyBoxApp extends ConsumerWidget {
 /// pour ne pas encombrer, mais facile à expliquer à qui reçoit la box.
 ///
 /// Les pages sont un état dérivé : le Multiplex n'y entre que pendant un
-/// créneau en direct.
+/// créneau en direct, le classement d'une coupe que pendant ses matchs.
 class _Home extends ConsumerWidget {
   const _Home({required this.showMockTag});
 
@@ -85,6 +88,7 @@ class _Home extends ConsumerWidget {
     final hasMultiplex = ref.watch(
       multiplexProvider.select((matches) => matches.isNotEmpty),
     );
+    final standings = ref.watch(standingsCompetitionsProvider);
 
     return Scaffold(
       body: GestureDetector(
@@ -97,10 +101,8 @@ class _Home extends ConsumerWidget {
                 const FavoritePage(),
                 if (hasMultiplex) const _MultiplexThemedPage(),
                 const _MatchesPage(),
-                const _ThemedPage(
-                  title: 'Classement',
-                  child: StandingsScreen(),
-                ),
+                for (final competition in standings)
+                  _StandingsPage(competition: competition),
               ],
             ),
             if (showMockTag)
@@ -136,6 +138,23 @@ class _MultiplexThemedPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const _ThemedPage(title: 'Multiplex', child: MultiplexPage());
+  }
+}
+
+/// Le classement d'une compétition. Le Top 14 garde le titre court.
+class _StandingsPage extends StatelessWidget {
+  const _StandingsPage({required this.competition});
+
+  final Competition competition;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ThemedPage(
+      title: competition == top14
+          ? 'Classement'
+          : 'Classement · ${competition.name}',
+      child: StandingsScreen(competition: competition),
+    );
   }
 }
 

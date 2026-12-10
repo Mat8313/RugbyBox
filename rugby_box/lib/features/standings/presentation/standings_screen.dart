@@ -9,7 +9,11 @@ import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/centered_message.dart';
 import '../../../core/ui/club_badge.dart';
 import '../../favorite/presentation/favorite_providers.dart';
+import '../domain/standings_pages.dart';
 import 'standings_notifier.dart';
+
+/// Au-delà, en paysage, le classement passe sur deux colonnes.
+const maxSingleColumnRows = 8;
 
 /// Le classement : rang, équipe, matchs joués, différence, points.
 class StandingsScreen extends ConsumerWidget {
@@ -30,7 +34,8 @@ class StandingsScreen extends ConsumerWidget {
         'Classement pas encore publié.',
       ),
       AsyncValue(:final value?) => _StandingsTable(
-        value,
+        visibleStandingRows(value, favoriteId),
+        competition: competition,
         favoriteId: favoriteId,
         accent: accent,
       ),
@@ -53,11 +58,13 @@ class StandingsScreen extends ConsumerWidget {
 class _StandingsTable extends StatelessWidget {
   const _StandingsTable(
     this.rows, {
+    required this.competition,
     required this.favoriteId,
     required this.accent,
   });
 
   final List<StandingRow> rows;
+  final Competition competition;
   final String favoriteId;
   final Color accent;
 
@@ -66,7 +73,11 @@ class _StandingsTable extends StatelessWidget {
     // La saison vient des lignes : en août, c'est celle d'avant (repli), et
     // l'écran le dit au lieu de faire passer l'ancien classement pour neuf.
     final season = rows.first.season;
-    final seasonLabel = 'Saison ${season - 1}-${season % 100}';
+    final seasons = competition.crossesNewYear
+        ? 'Saison ${season - 1}-${season % 100}'
+        : 'Saison $season';
+    final group = rows.first.group;
+    final seasonLabel = group == null ? seasons : '$group · $seasons';
 
     Widget column(List<StandingRow> part, String title) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -84,7 +95,11 @@ class _StandingsTable extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 700) return column(rows, seasonLabel);
+        // Deux colonnes seulement pour un long classement : une poule de 6
+        // tient mieux sur une seule.
+        if (constraints.maxWidth < 700 || rows.length <= maxSingleColumnRows) {
+          return column(rows, seasonLabel);
+        }
 
         final half = (rows.length + 1) ~/ 2;
         return Row(

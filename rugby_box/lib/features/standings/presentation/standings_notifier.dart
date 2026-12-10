@@ -5,6 +5,9 @@ import '../../../core/domain/competition.dart';
 import '../../../core/domain/standing_row.dart';
 import '../../../core/time/paris_time.dart';
 import '../../fixtures/presentation/matches_notifier.dart';
+import '../../fixtures/presentation/upcoming_matches_notifier.dart';
+import '../../settings/presentation/settings_notifier.dart';
+import '../domain/standings_pages.dart';
 
 /// Le classement de la saison en cours d'une compétition, trié par poule
 /// puis du 1er au dernier (vide pour une compétition sans classement).
@@ -45,3 +48,14 @@ class StandingsNotifier extends AsyncNotifier<List<StandingRow>> {
     return await repository.fetchStandings(parisDay(nowUtc));
   }
 }
+
+/// Les compétitions qui ont une page de classement (voir
+/// [standingsCompetitions]) : les suivies qui jouent aujourd'hui ou dans
+/// les jours qui viennent.
+final standingsCompetitionsProvider = Provider<List<Competition>>((ref) {
+  final near = [
+    ...?ref.watch(matchesProvider).value,
+    ...?ref.watch(upcomingMatchesProvider).value,
+  ];
+  return standingsCompetitions(ref.watch(followedCompetitionsProvider), near);
+});

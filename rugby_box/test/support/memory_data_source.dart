@@ -21,15 +21,20 @@ class const StuckDataSource([final Object? error]) implements EspnDataSource {
 
 /// Source qui rend des réponses déjà chargées en mémoire : dans un test
 /// widget, le chargement ne dépend plus que de microtâches.
+///
+/// Répond pour [league] seulement (toutes les ligues si `null`).
 class const MemoryDataSource(
   final EspnScoreboardDto scoreboard,
-  final EspnStandingsDto standings,
-) implements EspnDataSource {
+  final EspnStandingsDto standings, {
+  final String? league = fixtureLeague,
+}) implements EspnDataSource {
+  bool _answers(String leagueId) => league == null || leagueId == league;
+
   @override
   Future<EspnScoreboardDto> fetchScoreboard(String leagueId, DateTime day) =>
-      Future.value(leagueId == fixtureLeague ? scoreboard : emptyScoreboard);
+      Future.value(_answers(leagueId) ? scoreboard : emptyScoreboard);
 
   @override
   Future<EspnStandingsDto> fetchStandings(String leagueId, int season) =>
-      Future.value(leagueId == fixtureLeague ? standings : emptyStandings);
+      Future.value(_answers(leagueId) ? standings : emptyStandings);
 }

@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rugby_box/app/home_carousel.dart';
 import 'package:rugby_box/app/rugby_box_app.dart';
 import 'package:rugby_box/core/config/app_config.dart';
+import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/core/data/data_providers.dart';
+import 'package:rugby_box/core/domain/competition.dart';
 import 'package:rugby_box/core/domain/match.dart';
 import 'package:rugby_box/core/domain/team.dart';
 import 'package:rugby_box/core/ui/box_palette.dart';
@@ -13,6 +15,7 @@ import 'package:rugby_box/features/favorite/presentation/favorite_page.dart';
 import 'package:rugby_box/features/fixtures/presentation/matches_screen.dart';
 import 'package:rugby_box/features/multiplex/presentation/multiplex_page.dart'
     show multiplexProvider;
+import 'package:rugby_box/features/standings/presentation/standings_notifier.dart';
 import 'package:rugby_box/features/standings/presentation/standings_screen.dart';
 
 import 'support/fixture_data_source.dart';
@@ -91,6 +94,33 @@ void main() {
       expect(pages, hasLength(4));
       expect(pages[1].runtimeType.toString(), contains('Multiplex'));
     });
+  });
+
+  testWidgets('une page de classement par compétition retenue', (tester) async {
+    final champions = competitionById('271937')!;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appConfigProvider.overrideWithValue(
+            const AppConfig(useMockData: false),
+          ),
+          espnDataSourceProvider.overrideWithValue(const StuckDataSource()),
+          standingsCompetitionsProvider.overrideWithValue([top14, champions]),
+        ],
+        child: const RugbyBoxApp(),
+      ),
+    );
+
+    final pages = tester.widget<HomeCarousel>(find.byType(HomeCarousel)).pages;
+
+    expect(pages, hasLength(4));
+    expect(
+      [
+        for (final page in pages.skip(2))
+          (page as dynamic).competition as Competition,
+      ],
+      [top14, champions],
+    );
   });
 
   // Touch Display 2 (1280×720) en `devicePixelRatio` 1,5, dans les deux sens,
