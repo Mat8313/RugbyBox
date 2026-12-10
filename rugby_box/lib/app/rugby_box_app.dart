@@ -8,10 +8,19 @@ import '../core/ui/vision_page.dart';
 import '../features/favorite/presentation/favorite_page.dart';
 import '../features/favorite/presentation/favorite_providers.dart';
 import '../features/fixtures/presentation/matches_screen.dart';
+import '../features/settings/domain/settings.dart';
+import '../features/settings/presentation/settings_notifier.dart';
+import '../features/settings/presentation/settings_page.dart';
 import '../features/standings/presentation/standings_screen.dart';
 import 'day_night.dart';
 import 'home_carousel.dart';
 import 'touch_scroll_behavior.dart';
+
+/// Quarts de tour appliqués en portrait. flutter-pi est lancé avec `-r 90`
+/// (paysage) ; c'est l'app qui tourne l'image pour le portrait, sans
+/// redémarrage. 3 = un quart de tour vers la gauche : à inverser (1) si la
+/// box posée debout montre l'image la tête en bas.
+const portraitQuarterTurns = 3;
 
 /// Racine de l'interface : le carrousel des pages, au thème du jour ou de
 /// la nuit.
@@ -24,6 +33,9 @@ class RugbyBoxApp extends ConsumerWidget {
     final isDark = brightness == Brightness.dark;
     final palette = isDark ? BoxPalette.night : BoxPalette.day;
     final config = ref.watch(appConfigProvider);
+    final orientation = ref.watch(
+      settingsProvider.select((settings) => settings.orientation),
+    );
 
     return MaterialApp(
       title: 'RugbyBox',
@@ -43,8 +55,34 @@ class RugbyBoxApp extends ConsumerWidget {
             : const ColorScheme.light(primary: AppColors.highlight),
         extensions: [palette],
       ),
-      home: Scaffold(
-        body: Stack(
+      // Autour de toutes les pages (réglages compris) : le tactile suit la
+      // rotation, Flutter retourne aussi les coordonnées des appuis.
+      builder: (context, child) => RotatedBox(
+        key: const ValueKey('orientation'),
+        quarterTurns: orientation == ScreenOrientation.portrait
+            ? portraitQuarterTurns
+            : 0,
+        child: child,
+      ),
+      home: _Home(showMockTag: config.useMockData),
+    );
+  }
+}
+
+/// L'écran d'accueil. Un appui long n'importe où ouvre les réglages : caché
+/// pour ne pas encombrer, mais facile à expliquer à qui reçoit la box.
+class _Home extends StatelessWidget {
+  const _Home({required this.showMockTag});
+
+  final bool showMockTag;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onLongPress: () => openSettings(context),
+        child: Stack(
           children: [
             const HomeCarousel(
               pages: [
@@ -53,7 +91,7 @@ class RugbyBoxApp extends ConsumerWidget {
                 _ThemedPage(title: 'Classement', child: StandingsScreen()),
               ],
             ),
-            if (config.useMockData)
+            if (showMockTag)
               const Positioned(left: 10, bottom: 6, child: _MockDataTag()),
           ],
         ),

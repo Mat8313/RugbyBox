@@ -1,0 +1,293 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/data/espn/espn_team_names.dart';
+import '../../../core/domain/team.dart';
+import '../../../core/ui/box_palette.dart';
+import '../../../core/ui/club_badge.dart';
+import '../../../core/ui/club_colors.dart';
+import '../domain/settings.dart';
+import 'settings_notifier.dart';
+
+/// Ouvre la page des réglages par-dessus l'écran d'accueil.
+Future<void> openSettings(BuildContext context) =>
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+
+/// Les clubs proposés comme favori, dans l'ordre alphabétique de leur nom.
+final List<Team> _clubs = [
+  for (final MapEntry(key: id, value: labels) in espnTeamNames.entries)
+    Team(id: id, name: labels.name, shortName: labels.shortName),
+]..sort((a, b) => a.name.compareTo(b.name));
+
+/// Les réglages : équipe favorite et sens de la box.
+///
+/// Tout tient sur un écran, sans défilement, dans les deux sens : 7 clubs
+/// par ligne en paysage, 4 en portrait. Chaque choix s'applique et
+/// s'enregistre tout de suite : pas de bouton « Valider » à oublier.
+class SettingsPage extends ConsumerWidget {
+  const SettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = BoxPalette.of(context);
+    final settings = ref.watch(settingsProvider);
+    final notifier = ref.read(settingsProvider.notifier);
+
+    return Scaffold(
+      backgroundColor: palette.background,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 10, 10, 14),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isLandscape = constraints.maxWidth > constraints.maxHeight;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Réglages',
+                          style: TextStyle(
+                            color: palette.foreground,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Fermer',
+                        iconSize: 30,
+                        color: palette.foreground,
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  _SectionTitle('Équipe favorite', palette: palette),
+                  Expanded(
+                    child: _ClubGrid(
+                      columns: isLandscape ? 7 : 4,
+                      selectedId: settings.favoriteTeamId,
+                      onSelected: notifier.setFavoriteTeam,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _SectionTitle('Sens de la box', palette: palette),
+                  _OrientationChoice(
+                    value: settings.orientation,
+                    onChanged: notifier.setOrientation,
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text, {required this.palette});
+
+  final String text;
+  final BoxPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          color: palette.muted,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.2,
+        ),
+      ),
+    );
+  }
+}
+
+/// La grille des clubs : les lignes se partagent la hauteur disponible,
+/// chaque case garde la même taille.
+class _ClubGrid extends StatelessWidget {
+  const _ClubGrid({
+    required this.columns,
+    required this.selectedId,
+    required this.onSelected,
+  });
+
+  final int columns;
+  final String selectedId;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = (_clubs.length / columns).ceil();
+    return Column(
+      children: [
+        for (var row = 0; row < rows; row++)
+          Expanded(
+            child: Row(
+              children: [
+                for (var column = 0; column < columns; column++)
+                  Expanded(
+                    child: row * columns + column < _clubs.length
+                        ? ClubChoice(
+                            team: _clubs[row * columns + column],
+                            selected:
+                                _clubs[row * columns + column].id == selectedId,
+                            onTap: () =>
+                                onSelected(_clubs[row * columns + column].id),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Une case de la grille : la pastille du club et son nom. Le club choisi
+/// est cerclé de sa couleur.
+class ClubChoice extends StatelessWidget {
+  const ClubChoice({
+    super.key,
+    required this.team,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Team team;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    final accent = clubAccent(team.shortName);
+
+    return Padding(
+      padding: const EdgeInsets.all(3),
+      child: Material(
+        color: selected ? accent.withValues(alpha: 0.18) : palette.tile,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected ? accent : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final badge = (constraints.maxHeight * 0.5).clamp(18.0, 56.0);
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ClubBadge(team, size: badge),
+                    const SizedBox(height: 4),
+                    Text(
+                      team.name,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: palette.foreground,
+                        fontSize: 11,
+                        height: 1.1,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Deux gros boutons : Paysage / Portrait.
+class _OrientationChoice extends StatelessWidget {
+  const _OrientationChoice({required this.value, required this.onChanged});
+
+  final ScreenOrientation value;
+  final ValueChanged<ScreenOrientation> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    return Row(
+      children: [
+        for (final (orientation, label, icon) in const [
+          (
+            ScreenOrientation.landscape,
+            'Paysage',
+            Icons.stay_current_landscape_rounded,
+          ),
+          (
+            ScreenOrientation.portrait,
+            'Portrait',
+            Icons.stay_current_portrait_rounded,
+          ),
+        ])
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: Material(
+                color: orientation == value
+                    ? Theme.of(context).colorScheme.primary
+                    : palette.tile,
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => onChanged(orientation),
+                  child: SizedBox(
+                    height: 48,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          icon,
+                          color: orientation == value
+                              ? Colors.white
+                              : palette.foreground,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          label,
+                          style: TextStyle(
+                            color: orientation == value
+                                ? Colors.white
+                                : palette.foreground,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
