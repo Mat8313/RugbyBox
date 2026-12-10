@@ -49,6 +49,9 @@ EspnTeamDto _$EspnTeamDtoFromJson(Map<String, dynamic> json) => EspnTeamDto(
   displayName: json['displayName'] as String?,
 );
 
+Map<String, dynamic> _$EspnTeamDtoToJson(EspnTeamDto instance) =>
+    <String, dynamic>{'id': instance.id, 'displayName': instance.displayName};
+
 EspnCompetitorDto _$EspnCompetitorDtoFromJson(Map<String, dynamic> json) =>
     EspnCompetitorDto(
       homeAway: json['homeAway'] as String?,
@@ -67,6 +70,11 @@ EspnStandingsDto _$EspnStandingsDtoFromJson(Map<String, dynamic> json) =>
           .toList(),
     );
 
+Map<String, dynamic> _$EspnStandingsDtoToJson(EspnStandingsDto instance) =>
+    <String, dynamic>{
+      'children': instance.children?.map((e) => e.toJson()).toList(),
+    };
+
 EspnStandingsGroupDto _$EspnStandingsGroupDtoFromJson(
   Map<String, dynamic> json,
 ) => EspnStandingsGroupDto(
@@ -77,6 +85,10 @@ EspnStandingsGroupDto _$EspnStandingsGroupDtoFromJson(
         ),
 );
 
+Map<String, dynamic> _$EspnStandingsGroupDtoToJson(
+  EspnStandingsGroupDto instance,
+) => <String, dynamic>{'standings': instance.standings?.toJson()};
+
 EspnStandingsTableDto _$EspnStandingsTableDtoFromJson(
   Map<String, dynamic> json,
 ) => EspnStandingsTableDto(
@@ -84,6 +96,12 @@ EspnStandingsTableDto _$EspnStandingsTableDtoFromJson(
       ?.map((e) => EspnStandingEntryDto.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
+
+Map<String, dynamic> _$EspnStandingsTableDtoToJson(
+  EspnStandingsTableDto instance,
+) => <String, dynamic>{
+  'entries': instance.entries?.map((e) => e.toJson()).toList(),
+};
 
 EspnStandingEntryDto _$EspnStandingEntryDtoFromJson(
   Map<String, dynamic> json,
@@ -96,7 +114,17 @@ EspnStandingEntryDto _$EspnStandingEntryDtoFromJson(
       .toList(),
 );
 
+Map<String, dynamic> _$EspnStandingEntryDtoToJson(
+  EspnStandingEntryDto instance,
+) => <String, dynamic>{
+  'team': instance.team?.toJson(),
+  'stats': instance.stats?.map((e) => e.toJson()).toList(),
+};
+
 EspnStatDto _$EspnStatDtoFromJson(Map<String, dynamic> json) => EspnStatDto(
   name: json['name'] as String?,
   value: (json['value'] as num?)?.toDouble(),
 );
+
+Map<String, dynamic> _$EspnStatDtoToJson(EspnStatDto instance) =>
+    <String, dynamic>{'name': instance.name, 'value': instance.value};

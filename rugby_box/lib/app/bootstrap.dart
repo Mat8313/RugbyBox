@@ -7,12 +7,26 @@ import 'package:logging/logging.dart';
 import '../core/config/app_config.dart';
 import '../core/data/data_providers.dart';
 import '../core/data/espn/asset_espn_data_source.dart';
+import '../core/data/espn/caching_espn_data_source.dart';
 import '../core/data/espn/http_espn_data_source.dart';
+import '../core/storage/default_json_store.dart';
+import '../core/storage/storage_providers.dart';
+import '../features/settings/presentation/settings_notifier.dart';
 import 'rugby_box_app.dart';
 
 /// Assemble et démarre l'application. Appelé une seule fois, par un `main`.
-void bootstrap(AppConfig config, {Widget Function(Widget app)? wrap}) {
+///
+/// Lit les réglages sur la carte avant le premier affichage : l'app part
+/// directement avec le bon favori et la bonne orientation.
+Future<void> bootstrap(
+  AppConfig config, {
+  Widget Function(Widget app)? wrap,
+}) async {
+  WidgetsFlutterBinding.ensureInitialized();
   _listenToLogs();
+
+  final store = createDefaultJsonStore();
+  final settings = await loadSettings(store);
 
   Widget app = const RugbyBoxApp();
   if (wrap != null) app = wrap(app);
@@ -20,11 +34,17 @@ void bootstrap(AppConfig config, {Widget Function(Widget app)? wrap}) {
     ProviderScope(
       overrides: [
         appConfigProvider.overrideWithValue(config),
-        // Fichiers embarqués pour développer hors ligne, sinon la vraie API.
+        jsonStoreProvider.overrideWithValue(store),
+        initialSettingsProvider.overrideWithValue(settings),
+        // Fichiers embarqués pour développer hors ligne, sinon la vraie API,
+        // dont le dernier classement est gardé sur la carte.
         espnDataSourceProvider.overrideWithValue(
           config.useMockData
               ? AssetEspnDataSource(bundle: rootBundle)
-              : HttpEspnDataSource(client: http.Client()),
+              : CachingEspnDataSource(
+                  inner: HttpEspnDataSource(client: http.Client()),
+                  store: store,
+                ),
         ),
       ],
       child: app,

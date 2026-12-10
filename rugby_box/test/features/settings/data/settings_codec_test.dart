@@ -1,0 +1,71 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rugby_box/features/settings/data/settings_codec.dart';
+import 'package:rugby_box/features/settings/domain/settings.dart';
+
+void main() {
+  const custom = Settings(
+    favoriteTeamId: '25922',
+    orientation: ScreenOrientation.portrait,
+  );
+
+  group('settingsToJson / settingsFromJson', () {
+    test('font l’aller-retour sans rien perdre', () {
+      expect(settingsFromJson(settingsToJson(custom)), custom);
+    });
+
+    test('écrivent des clés lisibles à la main', () {
+      expect(settingsToJson(custom), {
+        'favoriteTeamId': '25922',
+        'orientation': 'portrait',
+      });
+    });
+  });
+
+  group('settingsFromJson, document absent ou abîmé', () {
+    test('rend les réglages par défaut sans document', () {
+      expect(settingsFromJson(null), const Settings());
+    });
+
+    test('rend les réglages par défaut pour autre chose qu’un objet', () {
+      expect(settingsFromJson([1, 2]), const Settings());
+      expect(settingsFromJson('portrait'), const Settings());
+    });
+
+    test('garde chaque champ valide, même si l’autre ne l’est pas', () {
+      expect(
+        settingsFromJson({'favoriteTeamId': 42, 'orientation': 'portrait'}),
+        const Settings(orientation: ScreenOrientation.portrait),
+      );
+      expect(
+        settingsFromJson({'favoriteTeamId': '25922', 'orientation': 'biais'}),
+        const Settings(favoriteTeamId: '25922'),
+      );
+    });
+
+    test('refuse un favori qui n’est pas un club connu', () {
+      expect(settingsFromJson({'favoriteTeamId': '999999'}), const Settings());
+    });
+  });
+
+  group('Settings', () {
+    test('par défaut : Toulon, en paysage', () {
+      expect(const Settings().favoriteTeamId, '25986');
+      expect(const Settings().orientation, ScreenOrientation.landscape);
+    });
+
+    test('copyWith ne change que ce qu’on lui donne', () {
+      expect(
+        custom.copyWith(orientation: ScreenOrientation.landscape),
+        const Settings(favoriteTeamId: '25922'),
+      );
+      expect(custom.copyWith(), custom);
+    });
+
+    test('deux réglages égaux ont le même hashCode', () {
+      expect(
+        const Settings(favoriteTeamId: '25922').hashCode,
+        custom.copyWith(orientation: ScreenOrientation.landscape).hashCode,
+      );
+    });
+  });
+}

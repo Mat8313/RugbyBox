@@ -5,12 +5,17 @@ import '../../../core/domain/match.dart';
 import '../../../core/domain/standing_row.dart';
 import '../../../core/ui/club_colors.dart';
 import '../../fixtures/presentation/matches_notifier.dart';
+import '../../settings/presentation/settings_notifier.dart';
 import '../../standings/presentation/standings_notifier.dart';
 import '../domain/favorite_match.dart';
 
-/// Id ESPN de l'équipe favorite. RC Toulon en attendant l'écran de réglages,
-/// qui remplacera cette valeur par celle lue sur la carte SD.
-final favoriteTeamIdProvider = Provider<String>((ref) => '25986');
+/// Id ESPN de l'équipe favorite, tiré des réglages.
+///
+/// `select` : les pages ne se redessinent pas quand seule l'orientation
+/// change.
+final favoriteTeamIdProvider = Provider<String>(
+  (ref) => ref.watch(settingsProvider.select((s) => s.favoriteTeamId)),
+);
 
 /// Le match du favori aujourd'hui (`null` s'il ne joue pas), avec l'état de
 /// chargement des matchs.

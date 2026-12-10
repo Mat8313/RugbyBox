@@ -4,8 +4,8 @@ import 'dev/screen_simulator.dart';
 
 /// Point d'entrée de développement (PC) sur la vraie API ESPN, dans le
 /// simulateur d'écran : pour voir l'app avec les données du jour.
-void main() {
-  bootstrap(
+Future<void> main() async {
+  await bootstrap(
     const AppConfig(useMockData: false),
     wrap: (app) => ScreenSimulator(child: app),
   );

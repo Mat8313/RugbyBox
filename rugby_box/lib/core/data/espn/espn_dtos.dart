@@ -57,13 +57,16 @@ class const EspnCompetitionDto({
 }
 
 /// Une équipe (`competitors[].team`, `entries[].team`).
-@JsonSerializable(createToJson: false)
+@JsonSerializable(explicitToJson: true)
 class const EspnTeamDto({
   required final String? id,
   required final String? displayName,
 }) {
   factory EspnTeamDto.fromJson(Map<String, dynamic> json) =>
       _$EspnTeamDtoFromJson(json);
+
+  /// Pour garder le classement sur la carte SD.
+  Map<String, dynamic> toJson() => _$EspnTeamDtoToJson(this);
 }
 
 /// Un des deux camps d'un match (`competitions[].competitors[]`).
@@ -81,49 +84,64 @@ class const EspnCompetitorDto({
 // Réponse → groupes → tableau → lignes → équipe + stats.
 
 /// La réponse du classement.
-@JsonSerializable(createToJson: false)
+@JsonSerializable(explicitToJson: true)
 class const EspnStandingsDto({
   required final List<EspnStandingsGroupDto>? children,
 }) {
   factory EspnStandingsDto.fromJson(Map<String, dynamic> json) =>
       _$EspnStandingsDtoFromJson(json);
+
+  /// Pour garder le classement sur la carte SD.
+  Map<String, dynamic> toJson() => _$EspnStandingsDtoToJson(this);
 }
 
 /// Un groupe du classement (`children[]`) : le Top 14 entier, ou une poule.
-@JsonSerializable(createToJson: false)
+@JsonSerializable(explicitToJson: true)
 class const EspnStandingsGroupDto({
   required final EspnStandingsTableDto? standings,
 }) {
   factory EspnStandingsGroupDto.fromJson(Map<String, dynamic> json) =>
       _$EspnStandingsGroupDtoFromJson(json);
+
+  /// Pour garder le classement sur la carte SD.
+  Map<String, dynamic> toJson() => _$EspnStandingsGroupDtoToJson(this);
 }
 
 /// Le tableau d'un groupe (`children[].standings`).
-@JsonSerializable(createToJson: false)
+@JsonSerializable(explicitToJson: true)
 class const EspnStandingsTableDto({
   required final List<EspnStandingEntryDto>? entries,
 }) {
   factory EspnStandingsTableDto.fromJson(Map<String, dynamic> json) =>
       _$EspnStandingsTableDtoFromJson(json);
+
+  /// Pour garder le classement sur la carte SD.
+  Map<String, dynamic> toJson() => _$EspnStandingsTableDtoToJson(this);
 }
 
 /// Une ligne du tableau (`standings.entries[]`) : une équipe et ses stats.
-@JsonSerializable(createToJson: false)
+@JsonSerializable(explicitToJson: true)
 class const EspnStandingEntryDto({
   required final EspnTeamDto? team,
   required final List<EspnStatDto>? stats,
 }) {
   factory EspnStandingEntryDto.fromJson(Map<String, dynamic> json) =>
       _$EspnStandingEntryDtoFromJson(json);
+
+  /// Pour garder le classement sur la carte SD.
+  Map<String, dynamic> toJson() => _$EspnStandingEntryDtoToJson(this);
 }
 
 /// Une statistique d'une ligne (`entries[].stats[]`), par ex.
 /// `{"name": "gamesWon", "value": 3.0, "displayValue": "3", ...}`.
-@JsonSerializable(createToJson: false)
+@JsonSerializable(explicitToJson: true)
 class const EspnStatDto({
   required final String? name,
   required final double? value,
 }) {
   factory EspnStatDto.fromJson(Map<String, dynamic> json) =>
       _$EspnStatDtoFromJson(json);
+
+  /// Pour garder le classement sur la carte SD.
+  Map<String, dynamic> toJson() => _$EspnStatDtoToJson(this);
 }

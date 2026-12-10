@@ -1,0 +1,72 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
+import 'package:rugby_box/core/storage/file_json_store.dart';
+
+void main() {
+  late Directory dir;
+  late FileJsonStore store;
+
+  setUp(() async {
+    dir = await Directory.systemTemp.createTemp('rugbybox_store_');
+    // Un sous-dossier qui n'existe pas encore : le store doit le créer.
+    store = FileJsonStore(Directory('${dir.path}/etat'));
+  });
+
+  tearDown(() => dir.delete(recursive: true));
+
+  group('FileJsonStore', () {
+    test('rend null pour un nom jamais écrit', () async {
+      expect(await store.read('reglages'), isNull);
+    });
+
+    test('relit ce qu’il a écrit', () async {
+      await store.write('reglages', {
+        'favori': '25986',
+        'liste': [1, 2],
+      });
+
+      expect(await store.read('reglages'), {
+        'favori': '25986',
+        'liste': [1, 2],
+      });
+    });
+
+    test('remplace l’ancien contenu', () async {
+      await store.write('reglages', {'v': 1});
+      await store.write('reglages', {'v': 2});
+
+      expect(await store.read('reglages'), {'v': 2});
+    });
+
+    test('ne laisse aucun fichier temporaire derrière lui', () async {
+      await store.write('reglages', {'v': 1});
+
+      final names = Directory('${dir.path}/etat')
+          .listSync()
+          .map((entity) => entity.uri.pathSegments.last)
+          .toList();
+      expect(names, ['reglages.json']);
+    });
+
+    test('traite un fichier abîmé comme absent, et le signale', () async {
+      await store.write('reglages', {'v': 1});
+      File('${dir.path}/etat/reglages.json').writeAsStringSync('{"v": 1');
+      final records = <LogRecord>[];
+      final subscription = Logger.root.onRecord.listen(records.add);
+      addTearDown(subscription.cancel);
+
+      expect(await store.read('reglages'), isNull);
+      expect(records.single.level, Level.WARNING);
+    });
+
+    test('ignore un fichier temporaire laissé par une coupure', () async {
+      await store.write('reglages', {'v': 1});
+      // Coupure pendant l'écriture suivante : seul le .tmp est à moitié écrit.
+      File('${dir.path}/etat/reglages.json.tmp').writeAsStringSync('{"v": ');
+
+      expect(await store.read('reglages'), {'v': 1});
+    });
+  });
+}
