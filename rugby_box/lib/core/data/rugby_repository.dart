@@ -73,37 +73,52 @@ class RugbyRepository({
 
   /// Les matchs de la compétition pour la journée [day].
   ///
-  /// Lève une [StandingsUnavailableException] si aucun classement n'est
-  /// disponible, ou l'exception de la source si le scoreboard est inaccessible.
+  /// Sans classement de la saison, les matchs passent sans filtre
+  /// anti-fantôme. Lève l'exception de la source si le scoreboard est
+  /// inaccessible.
   Future<List<Match>> fetchMatches(DateTime day) async {
-    final season = _seasonOf(day);
+    final season = competition.seasonOf(day);
     final nowUtc = now(); // une seule lecture par appel : heures cohérentes
+    final hasTable = competition.format.hasTable;
 
-    final standings =
-        _standingsBySeason[season] ??
-        await _standingsWithFallback(season, nowUtc);
+    if (hasTable && !_standingsBySeason.containsKey(season)) {
+      await _tryStandings(season, nowUtc);
+    }
 
+    // Seul le classement de la saison filtre : celui de l'an passé
+    // cacherait les promus et les nouveaux qualifiés des coupes.
+    final current = _standingsBySeason[season];
     final mapper = EspnMatchMapper(
       competition: competition,
       teamNames: espnTeamNames,
-      validTeamIds: collectEspnTeamIds(standings),
+      validTeamIds: current == null ? null : collectEspnTeamIds(current),
     );
     final scoreboard = await dataSource.fetchScoreboard(competition.id, day);
     final result = mapper.mapScoreboard(scoreboard);
     _logRejections(result.rejections, 'match');
 
     // Un match vient de finir : le classement a changé.
-    if (_detectNewlyFinished(result.matches)) {
-      await _standingsWithFallback(season, nowUtc);
+    if (_detectNewlyFinished(result.matches) && hasTable) {
+      await _tryStandings(season, nowUtc);
       _retries.start(nowUtc);
-    } else if (_retries.isDue(nowUtc)) {
-      await _standingsWithFallback(season, nowUtc);
+    } else if (hasTable && _retries.isDue(nowUtc)) {
+      await _tryStandings(season, nowUtc);
       _retries.advance(nowUtc);
     }
 
-    _isUsingPreviousSeason = !_standingsBySeason.containsKey(season);
+    _isUsingPreviousSeason =
+        hasTable && !_standingsBySeason.containsKey(season);
     _lastSuccessUtc = nowUtc;
     return result.matches;
+  }
+
+  /// Rafraîchit le classement sans jamais faire échouer les matchs.
+  Future<void> _tryStandings(int season, DateTime nowUtc) async {
+    try {
+      await _standingsWithFallback(season, nowUtc);
+    } on StandingsUnavailableException {
+      // Pas de classement : les matchs passent sans filtre.
+    }
   }
 
   /// Le classement de la saison de [day], trié du 1er au dernier.
@@ -112,7 +127,8 @@ class RugbyRepository({
   /// rafraîchit quand un match se termine. Lève une
   /// [StandingsUnavailableException] si aucun classement n'est disponible.
   Future<List<StandingRow>> fetchStandings(DateTime day) async {
-    final season = _seasonOf(day);
+    if (!competition.format.hasTable) return const [];
+    final season = competition.seasonOf(day);
     final nowUtc = now();
 
     final standings =
@@ -132,10 +148,6 @@ class RugbyRepository({
 
     return result.rows..sort((a, b) => a.rank.compareTo(b.rank));
   }
-
-  /// Saison ESPN de [day], désignée par son année de fin : une saison va
-  /// d'août à juin.
-  int _seasonOf(DateTime day) => day.month >= 8 ? day.year + 1 : day.year;
 
   /// Une ligne `warning` par élément écarté : chacun manque à l'écran.
   ///

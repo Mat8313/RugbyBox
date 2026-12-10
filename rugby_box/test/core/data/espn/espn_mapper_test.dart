@@ -515,6 +515,21 @@ void main() {
       expect(toulon.awayScore, isNull);
     });
 
+    test('Sans ensemble d’ids valides, aucun match n’est filtré', () {
+      const unfiltered = EspnMatchMapper(
+        competition: top14,
+        teamNames: {},
+        validTeamIds: null,
+      );
+
+      final result = unfiltered.mapScoreboard(
+        EspnScoreboardDto.fromJson(read('scoreboard_top14_2026-09-26.json')),
+      );
+
+      expect(result.rejections, isEmpty);
+      expect(result.matches.length, 7);
+    });
+
     // Toulon - Vannes du 26/09, relevé pendant le match (heure de Paris).
     const snapshots = [
       (

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
+import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/core/data/espn/espn_data_source.dart';
 import 'package:rugby_box/core/data/espn/espn_dtos.dart';
 import 'package:rugby_box/core/data/rugby_repository.dart';
@@ -121,14 +122,14 @@ void main() {
       expect(spy.standingsCalls, 1);
     });
 
-    test('Sans cache et ESPN en panne, lève une erreur', () async {
+    test('Sans classement, rend tous les matchs sans filtre', () async {
+      // Mieux vaut un fantôme rare qu'un vrai match caché.
       final spy = newSpy()..standingsDown = true;
       final repository = RugbyRepository(dataSource: spy, competition: top14);
 
-      await expectLater(
-        repository.fetchMatches(day),
-        throwsA(isA<StandingsUnavailableException>()),
-      );
+      final matches = await repository.fetchMatches(day);
+
+      expect(matches.length, 7);
     });
 
     test(
@@ -142,19 +143,59 @@ void main() {
           DateTime.utc(2027, 8, 15),
         );
 
-        expect(matches.length, 6);
+        // Le classement de l'an passé ne filtre pas : les clubs (promus,
+        // qualifiés en coupe) changent d'une saison à l'autre.
+        expect(matches.length, 7);
         expect(repository.isUsingPreviousSeason, isTrue);
       },
     );
 
-    test('Sans aucune des deux saisons, lève une erreur', () async {
+    test('Sans aucune des deux saisons, rend les matchs sans filtre', () async {
       final spy = newSpy()..unpublishedSeasons = {2027, 2028};
       final repository = RugbyRepository(dataSource: spy, competition: top14);
 
-      await expectLater(
-        repository.fetchMatches(DateTime.utc(2027, 8, 15)),
-        throwsA(isA<StandingsUnavailableException>()),
+      final matches = await repository.fetchMatches(DateTime.utc(2027, 8, 15));
+
+      expect(matches.length, 7);
+    });
+
+    test('Compétition sans classement : ni appel ni filtre', () async {
+      final spy = newSpy();
+      final repository = RugbyRepository(
+        dataSource: spy,
+        competition: competitionById('289234')!,
       );
+
+      final matches = await repository.fetchMatches(day);
+      final rows = await repository.fetchStandings(day);
+
+      expect(matches.length, 7);
+      expect(rows, isEmpty);
+      expect(spy.standingsCalls, 0);
+    });
+
+    test("Compétition d'une année civile : saison = année du jour", () async {
+      final spy = newSpy();
+      final repository = RugbyRepository(
+        dataSource: spy,
+        competition: competitionById('17567')!,
+      );
+
+      await repository.fetchMatches(DateTime.utc(2026, 11, 14));
+
+      expect(spy.standingsSeasons, [2026]);
+    });
+
+    test('Rend les matchs avec leur compétition', () async {
+      final champions = competitionById('271937')!;
+      final repository = RugbyRepository(
+        dataSource: newSpy(),
+        competition: champions,
+      );
+
+      final matches = await repository.fetchMatches(day);
+
+      expect(matches.map((m) => m.competition).toSet(), {champions});
     });
 
     test('Ne signale pas de repli en pleine saison', () async {
@@ -295,17 +336,8 @@ void main() {
           now: () => clock,
         );
 
-        // ESPN injoignable : l'erreur parle bien de la saison demandée.
-        await expectLater(
-          repository.fetchMatches(day),
-          throwsA(
-            isA<StandingsUnavailableException>().having(
-              (e) => e.season,
-              'season',
-              2027,
-            ),
-          ),
-        );
+        // ESPN injoignable : les matchs passent sans filtre.
+        expect(await repository.fetchMatches(day), hasLength(7));
 
         // 30 s plus tard, le réseau revient : on redemande tout de suite 2027.
         spy.standingsDown = false;

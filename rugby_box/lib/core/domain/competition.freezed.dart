@@ -27,20 +27,20 @@ $CompetitionCopyWith<Competition> get copyWith => _$CompetitionCopyWithImpl<Comp
 @override
 bool operator ==(Object other) {
   final _this = this as Competition;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Competition&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.shortName, _this.shortName) || other.shortName == _this.shortName)&&(identical(other.format, _this.format) || other.format == _this.format));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Competition&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.shortName, _this.shortName) || other.shortName == _this.shortName)&&(identical(other.format, _this.format) || other.format == _this.format)&&(identical(other.crossesNewYear, _this.crossesNewYear) || other.crossesNewYear == _this.crossesNewYear));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Competition;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.shortName,_this.format);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.shortName,_this.format,_this.crossesNewYear);
 }
 
 @override
 String toString() {
   final _this = this as Competition;
-  return 'Competition(id: ${_this.id}, name: ${_this.name}, shortName: ${_this.shortName}, format: ${_this.format})';
+  return 'Competition(id: ${_this.id}, name: ${_this.name}, shortName: ${_this.shortName}, format: ${_this.format}, crossesNewYear: ${_this.crossesNewYear})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $CompetitionCopyWith<$Res>  {
   factory $CompetitionCopyWith(Competition value, $Res Function(Competition) _then) = _$CompetitionCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, String shortName, CompetitionFormat format
+ String id, String name, String shortName, CompetitionFormat format, bool crossesNewYear
 });
 
 
@@ -68,13 +68,14 @@ class _$CompetitionCopyWithImpl<$Res>
 
 /// Create a copy of Competition
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? shortName = null,Object? format = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? shortName = null,Object? format = null,Object? crossesNewYear = null,}) {
   return _then(Competition(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,shortName: null == shortName ? _self.shortName : shortName // ignore: cast_nullable_to_non_nullable
 as String,format: null == format ? _self.format : format // ignore: cast_nullable_to_non_nullable
-as CompetitionFormat,
+as CompetitionFormat,crossesNewYear: null == crossesNewYear ? _self.crossesNewYear : crossesNewYear // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

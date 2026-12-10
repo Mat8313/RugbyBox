@@ -1,16 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../domain/competition.dart';
+import 'competitions.dart';
 import 'espn/espn_data_source.dart';
 import 'rugby_repository.dart';
 
-/// Le Top 14, seule compétition suivie pour l'instant.
-const top14 = Competition(
-  id: '270559',
-  name: 'Top 14',
-  shortName: 'TOP14',
-  format: CompetitionFormat.league,
-);
+export 'competitions.dart' show top14;
 
 /// La source ESPN (fichiers locaux ou réseau).
 ///

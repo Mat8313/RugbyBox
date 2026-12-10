@@ -167,7 +167,9 @@ class const EspnMatchMapper({
   required final Map<String, EspnTeamLabels> teamNames,
 
   /// Ids des équipes du classement : les autres sont des fantômes.
-  required final Set<String> validTeamIds,
+  /// `null` quand aucun classement de la saison n'est connu : rien n'est
+  /// filtré (mieux vaut un fantôme rare qu'un vrai match caché).
+  required final Set<String>? validTeamIds,
 }) {
   /// Traduit un scoreboard : chaque match abîmé devient un rejet.
   EspnMappingResult mapScoreboard(EspnScoreboardDto? scoreboard) {
@@ -197,8 +199,9 @@ class const EspnMatchMapper({
         findEspnSide(competitors, espnAway) ??
         (throw const _Rejected('camp extérieur introuvable ou ambigu'));
 
-    if (!isEspnTeamInCompetition(homeDto.team, validTeamIds) ||
-        !isEspnTeamInCompetition(awayDto.team, validTeamIds)) {
+    if (validTeamIds case final ids?
+        when !isEspnTeamInCompetition(homeDto.team, ids) ||
+            !isEspnTeamInCompetition(awayDto.team, ids)) {
       throw const _Rejected('équipe absente du classement (match fantôme)');
     }
 
