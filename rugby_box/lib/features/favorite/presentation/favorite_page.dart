@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/competitions.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/domain/standing_row.dart';
 import '../../../core/domain/team.dart';
@@ -502,7 +503,11 @@ class _NextMatch extends ConsumerWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            atHome ? 'contre ${opponent.name}' : 'à ${opponent.name}',
+            [
+              atHome ? 'contre ${opponent.name}' : 'à ${opponent.name}',
+              // Les tuiles parlent du Top 14 : un match de coupe le dit.
+              if (match.competition != top14) match.competition.name,
+            ].join(' · '),
             style: TextStyle(color: palette.muted, fontSize: 15),
           ),
         ],

@@ -515,6 +515,25 @@ void main() {
       );
     });
 
+    test(
+      'Poules non publiées : rien plutôt que celles de l’an passé',
+      () async {
+        // Challenge Cup le 10/12/2026 : 2027 vide chez ESPN, 2026 complet.
+        // Les qualifiés changent chaque année : l'ancien tableau ne dit rien.
+        final spy = newSpy()..unpublishedSeasons = {2027};
+        final repository = RugbyRepository(
+          dataSource: spy,
+          competition: competitionById('272073')!,
+        );
+
+        final rows = await repository.fetchStandings(
+          DateTime.utc(2026, 12, 10),
+        );
+
+        expect(rows, isEmpty);
+      },
+    );
+
     test('Réutilise le classement déjà en cache', () async {
       final spy = newSpy();
       final repository = RugbyRepository(dataSource: spy, competition: top14);

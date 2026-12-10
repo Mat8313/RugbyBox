@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rugby_box/core/data/data_providers.dart';
+import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/core/domain/match.dart';
 import 'package:rugby_box/core/domain/standing_row.dart';
 import 'package:rugby_box/core/domain/team.dart';
@@ -150,6 +150,23 @@ void main() {
 
     expect(find.text('Demain · 20:00'), findsOneWidget);
     expect(find.text('contre RC Vannes'), findsOneWidget);
+  });
+
+  testWidgets('Sans match : la coupe du prochain, s’il n’est pas en Top 14', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      match: null,
+      next: _live.copyWith(
+        competition: competitionById('272073')!,
+        kickoffUtc: DateTime.utc(2026, 12, 11, 19),
+        status: MatchStatus.planned,
+        phase: null,
+      ),
+    );
+
+    expect(find.text('contre RC Vannes · Challenge Cup'), findsOneWidget);
   });
 
   testWidgets('Matchs en panne : pas de « pas de match » mensonger', (

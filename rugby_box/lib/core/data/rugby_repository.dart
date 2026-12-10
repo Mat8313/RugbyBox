@@ -139,6 +139,12 @@ class RugbyRepository({
     // Avec le repli, ce DTO est celui de la saison précédente : on recalcule
     // le drapeau ici, sans se fier à la valeur laissée par un autre appel.
     _isUsingPreviousSeason = !_standingsBySeason.containsKey(season);
+    // Des poules de l'an passé ne disent rien : les qualifiés changent.
+    // Seul un championnat garde son ancien classement en attendant.
+    if (_isUsingPreviousSeason &&
+        competition.format == CompetitionFormat.pools) {
+      return const [];
+    }
     final shownSeason = _isUsingPreviousSeason ? season - 1 : season;
 
     final result = EspnStandingsMapper(
