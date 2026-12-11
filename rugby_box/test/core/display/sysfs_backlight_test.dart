@@ -36,6 +36,27 @@ void main() {
     expect(brightness.readAsStringSync(), '31');
   });
 
+  test('une luminosité de 1 est gardée telle quelle', () async {
+    final brightness = screen(brightness: '1');
+    final backlight = SysfsBacklight.detect(root)!;
+
+    await backlight.setOn(false);
+    await backlight.setOn(true);
+
+    expect(brightness.readAsStringSync(), '1');
+  });
+
+  test('un écran illisible est noté dans le journal', () {
+    screen(brightness: 'abc');
+    final records = <LogRecord>[];
+    final sub = Logger.root.onRecord.listen(records.add);
+    addTearDown(sub.cancel);
+
+    expect(SysfsBacklight.detect(root), isNull);
+    expect(records.single.level, Level.INFO);
+    expect(records.single.loggerName, 'Backlight');
+  });
+
   test('pas d’écran, ou fichiers illisibles : null', () {
     expect(SysfsBacklight.detect(root), isNull);
     expect(SysfsBacklight.detect(Directory('${root.path}/absent')), isNull);

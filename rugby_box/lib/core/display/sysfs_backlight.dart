@@ -25,9 +25,9 @@ class SysfsBacklight implements Backlight {
       final device = root.listSync().whereType<Directory>().firstOrNull;
       if (device == null) return null;
       final brightness = File('${device.path}/brightness');
-      final current = int.parse(brightness.readAsStringSync().trim());
+      final current = int.parse(brightness.readAsStringSync());
       final max = int.parse(
-        File('${device.path}/max_brightness').readAsStringSync().trim(),
+        File('${device.path}/max_brightness').readAsStringSync(),
       );
       return SysfsBacklight._(brightness, current > 0 ? current : max);
     } on Exception catch (error) {
