@@ -18,6 +18,7 @@ import '../core/time/clock_sync.dart';
 import '../core/time/default_clock_sync.dart';
 import '../features/settings/presentation/settings_notifier.dart';
 import 'rugby_box_app.dart';
+import 'splash.dart';
 
 /// Assemble et démarre l'application. Appelé une seule fois, par un `main`.
 ///
@@ -42,6 +43,7 @@ Future<void> bootstrap(
         jsonStoreProvider.overrideWithValue(store),
         initialSettingsProvider.overrideWithValue(settings),
         clockSyncCheckProvider.overrideWithValue(createDefaultClockSyncCheck()),
+        splashVisibleProvider.overrideWith(() => SplashNotifier(enabled: true)),
         wifiStateReaderProvider.overrideWithValue(
           createDefaultWifiStateReader(),
         ),

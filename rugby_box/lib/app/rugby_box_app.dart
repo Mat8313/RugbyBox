@@ -21,6 +21,8 @@ import '../features/standings/presentation/standings_screen.dart';
 import '../features/wifi/presentation/wifi_setup_page.dart';
 import 'day_night.dart';
 import 'home_carousel.dart';
+import 'splash.dart';
+import 'splash_page.dart';
 import 'touch_scroll_behavior.dart';
 
 /// Quarts de tour appliqués en portrait. flutter-pi est lancé avec `-r 90`
@@ -71,7 +73,25 @@ class RugbyBoxApp extends ConsumerWidget {
             : 0,
         child: child,
       ),
-      home: _Home(showMockTag: config.useMockData),
+      home: _Startup(child: _Home(showMockTag: config.useMockData)),
+    );
+  }
+}
+
+/// L'écran de marque, puis l'accueil, en fondu.
+class _Startup extends ConsumerWidget {
+  const _Startup({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final splash = ref.watch(splashVisibleProvider);
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 600),
+      child: splash
+          ? const Scaffold(key: ValueKey('splash'), body: SplashPage())
+          : child,
     );
   }
 }

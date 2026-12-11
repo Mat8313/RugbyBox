@@ -1,0 +1,99 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rugby_box/app/splash.dart';
+
+/// Le « tout est chargé » des tests, qu'on bascule à la main.
+final _loaded = NotifierProvider<_Loaded, bool>(_Loaded.new);
+
+class _Loaded extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void done() => state = true;
+}
+
+void main() {
+  group('isSettled', () {
+    test('une valeur ou une erreur : chargement terminé', () {
+      expect(isSettled(const AsyncData(1)), isTrue);
+      expect(isSettled(const AsyncError<int>('x', StackTrace.empty)), isTrue);
+      expect(isSettled(const AsyncLoading<int>()), isFalse);
+    });
+
+    test('une erreur en attente de réessai compte aussi', () {
+      // Riverpod 3 : un réessai est un AsyncLoading qui porte l'erreur.
+      const loading = AsyncLoading<int>();
+      // ignore: invalid_use_of_internal_member, c'est ce que fait Riverpod
+      final retrying = loading.copyWithPrevious(
+        const AsyncError<int>('réseau', StackTrace.empty),
+      );
+      expect(isSettled(retrying), isTrue);
+    });
+  });
+
+  test('2,5 s au moins, 15 s au plus', () {
+    const timing = SplashTiming();
+    expect(timing.minimum, const Duration(milliseconds: 2500));
+    expect(timing.maximum, const Duration(seconds: 15));
+  });
+
+  test('absent par défaut (tests, web) : rien n’est retardé', () {
+    expect(ProviderContainer.test().read(splashVisibleProvider), isFalse);
+  });
+
+  group('SplashNotifier activé', () {
+    late ProviderContainer container;
+
+    setUp(() {
+      container = ProviderContainer.test(
+        overrides: [
+          splashVisibleProvider.overrideWith(
+            () => SplashNotifier(enabled: true),
+          ),
+          startupLoadedProvider.overrideWith((ref) => ref.watch(_loaded)),
+          splashTimingProvider.overrideWithValue(
+            const SplashTiming(
+              minimum: Duration(milliseconds: 50),
+              maximum: Duration(milliseconds: 200),
+            ),
+          ),
+        ],
+      );
+      container.listen(splashVisibleProvider, (_, _) {});
+    });
+
+    bool visible() => container.read(splashVisibleProvider);
+    Future<void> wait(int ms) =>
+        Future<void>.delayed(Duration(milliseconds: ms));
+
+    test('visible au démarrage', () {
+      expect(visible(), isTrue);
+    });
+
+    test('reste le temps minimum même si tout est déjà chargé', () async {
+      container.read(_loaded.notifier).done();
+      await wait(20);
+      expect(visible(), isTrue);
+
+      await wait(60);
+      expect(visible(), isFalse);
+    });
+
+    test('après le minimum, part dès que tout est chargé', () async {
+      await wait(80);
+      expect(visible(), isTrue);
+
+      container.read(_loaded.notifier).done();
+      await wait(1);
+      expect(visible(), isFalse);
+    });
+
+    test('part au bout du maximum, même sans données', () async {
+      await wait(150);
+      expect(visible(), isTrue);
+
+      await wait(100);
+      expect(visible(), isFalse);
+    });
+  });
+}
