@@ -6,6 +6,8 @@ import 'package:rugby_box/core/domain/match.dart';
 import 'package:rugby_box/core/domain/team.dart';
 import 'package:rugby_box/core/time/clock_sync.dart';
 import 'package:rugby_box/features/fixtures/presentation/matches_notifier.dart';
+import 'package:rugby_box/features/settings/domain/settings.dart';
+import 'package:rugby_box/features/settings/presentation/settings_notifier.dart';
 
 /// « Un match en direct ? », basculé à la main.
 final _live = NotifierProvider<_Live, bool>(_Live.new);
@@ -136,4 +138,26 @@ void main() {
       expect(on(), isTrue);
     });
   });
+
+  test(
+    'allumé pendant le parcours du premier démarrage, même la nuit',
+    () async {
+      final container = ProviderContainer.test(
+        overrides: [
+          screenOnProvider.overrideWith(() => ScreenOnNotifier(enabled: true)),
+          clockProvider.overrideWithValue(() => night),
+          clockSyncCheckProvider.overrideWithValue(() => true),
+          initialSettingsProvider.overrideWithValue(
+            const Settings(setupDone: false),
+          ),
+        ],
+      );
+      container.listen(screenOnProvider, (_, _) {});
+      expect(container.read(screenOnProvider), isTrue);
+
+      await container.read(settingsProvider.notifier).completeSetup();
+
+      expect(container.read(screenOnProvider), isFalse);
+    },
+  );
 }

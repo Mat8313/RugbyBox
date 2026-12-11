@@ -6,6 +6,7 @@ import '../core/display/screen_sleep.dart';
 import '../core/domain/match.dart';
 import '../core/time/clock_sync.dart';
 import '../features/fixtures/presentation/matches_notifier.dart';
+import '../features/settings/presentation/settings_notifier.dart';
 
 /// Vrai si un des matchs du jour est en cours.
 final liveMatchProvider = Provider<bool>(
@@ -45,6 +46,10 @@ class ScreenOnNotifier extends Notifier<bool> {
     });
     ref.onDispose(ticker.cancel);
     ref.listen(liveMatchProvider, (_, _) => _update());
+    ref.listen(
+      settingsProvider.select((settings) => settings.setupDone),
+      (_, _) => _update(),
+    );
     return _compute();
   }
 
@@ -56,10 +61,14 @@ class ScreenOnNotifier extends Notifier<bool> {
 
   void _update() => state = _compute();
 
-  bool _compute() => isScreenOn(
-    nowUtc: ref.read(clockProvider)(),
-    clockSynced: ref.read(clockSyncCheckProvider)(),
-    liveMatch: ref.read(liveMatchProvider),
-    lastTouchUtc: _lastTouchUtc,
-  );
+  /// Toujours allumé pendant le parcours du premier démarrage : une box
+  /// déballée à 6 h ne doit pas s'éteindre au milieu des réglages.
+  bool _compute() =>
+      !ref.read(settingsProvider).setupDone ||
+      isScreenOn(
+        nowUtc: ref.read(clockProvider)(),
+        clockSynced: ref.read(clockSyncCheckProvider)(),
+        liveMatch: ref.read(liveMatchProvider),
+        lastTouchUtc: _lastTouchUtc,
+      );
 }

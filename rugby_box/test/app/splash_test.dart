@@ -13,6 +13,8 @@ import 'package:rugby_box/core/network/wifi_setup.dart';
 import 'package:rugby_box/core/time/paris_time.dart';
 import 'package:rugby_box/features/fixtures/presentation/matches_notifier.dart';
 import 'package:rugby_box/features/fixtures/presentation/upcoming_matches_notifier.dart';
+import 'package:rugby_box/features/settings/domain/settings.dart';
+import 'package:rugby_box/features/settings/presentation/settings_notifier.dart';
 import 'package:rugby_box/features/standings/presentation/standings_notifier.dart';
 
 /// Le « tout est chargé » des tests, qu'on bascule à la main.
@@ -139,6 +141,23 @@ void main() {
           await loaded(pages: pages, readyStandings: {top14Id, challengeCupId}),
           isTrue,
         );
+      },
+    );
+
+    test(
+      'premier démarrage : rien à attendre, le parcours s’affiche',
+      () async {
+        // Sans Wi-Fi au déballage, attendre les données bloquerait 45 s.
+        final container = ProviderContainer.test(
+          overrides: [
+            initialSettingsProvider.overrideWithValue(
+              const Settings(setupDone: false),
+            ),
+            matchesProvider.overrideWith(() => _Matches(ready: false)),
+            upcomingMatchesProvider.overrideWith(() => _Upcoming(ready: false)),
+          ],
+        );
+        expect(container.read(startupLoadedProvider), isTrue);
       },
     );
 

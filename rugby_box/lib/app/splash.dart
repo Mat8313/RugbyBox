@@ -7,6 +7,7 @@ import '../core/network/wifi_setup.dart';
 import '../core/time/paris_time.dart';
 import '../features/fixtures/presentation/matches_notifier.dart';
 import '../features/fixtures/presentation/upcoming_matches_notifier.dart';
+import '../features/settings/presentation/settings_notifier.dart';
 import '../features/standings/presentation/standings_notifier.dart';
 
 /// Vrai pour une erreur normale dans les secondes qui suivent l'allumage,
@@ -58,7 +59,12 @@ final splashTimingProvider = Provider<SplashTiming>(
 /// La liste des classements dépend des matchs à venir (une coupe n'a de
 /// page que si elle joue bientôt) : on la lit seulement une fois ceux-ci
 /// arrivés, sinon on attendrait une liste incomplète.
+///
+/// Au premier démarrage, rien à attendre : le parcours s'affiche, et la
+/// box n'a souvent pas encore de Wi-Fi.
 final startupLoadedProvider = Provider<bool>((ref) {
+  if (!ref.watch(settingsProvider.select((s) => s.setupDone))) return true;
+
   final matches = ref.watch(matchesProvider);
   final upcoming = ref.watch(upcomingMatchesProvider);
   if (!isSettled(matches) || !isSettled(upcoming)) return false;
