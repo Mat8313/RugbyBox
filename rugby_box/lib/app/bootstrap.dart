@@ -11,6 +11,8 @@ import '../core/data/espn/caching_espn_data_source.dart';
 import '../core/data/espn/http_espn_data_source.dart';
 import '../core/display/backlight.dart';
 import '../core/display/default_backlight.dart';
+import '../core/logos/default_logo_files.dart';
+import '../core/logos/team_logos.dart';
 import '../core/network/default_wifi_state.dart';
 import '../core/network/wifi_state.dart';
 import '../core/storage/default_json_store.dart';
@@ -36,6 +38,7 @@ Future<void> bootstrap(
 
   final store = createDefaultJsonStore();
   final settings = await loadSettings(store);
+  final client = http.Client();
 
   Widget app = const RugbyBoxApp();
   if (wrap != null) app = wrap(app);
@@ -58,9 +61,13 @@ Future<void> bootstrap(
           config.useMockData
               ? AssetEspnDataSource(bundle: rootBundle)
               : CachingEspnDataSource(
-                  inner: HttpEspnDataSource(client: http.Client()),
+                  inner: HttpEspnDataSource(client: client),
                   store: store,
                 ),
+        ),
+        // Les écussons, téléchargés une fois puis gardés sur la carte.
+        teamLogosProvider.overrideWithValue(
+          TeamLogos(client: client, files: createDefaultLogoFiles()),
         ),
       ],
       child: app,
