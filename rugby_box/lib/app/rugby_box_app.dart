@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/config/app_config.dart';
 import '../core/data/competitions.dart';
 import '../core/domain/competition.dart';
+import '../core/network/wifi_setup.dart';
 import '../core/network/wifi_state.dart';
 import '../core/ui/app_colors.dart';
 import '../core/ui/box_palette.dart';
@@ -94,7 +95,7 @@ class _Home extends ConsumerWidget {
     final wifi = ref.watch(wifiStateProvider).value ?? WifiState.unknown;
     // Sans réseau, rien d'autre à montrer : d'abord connecter la box. Pas
     // d'appui long ici, les réglages attendront.
-    if (wifi.needsSetup) {
+    if (wifi.needsSetup && ref.watch(wifiSetupVisibleProvider)) {
       return Scaffold(body: WifiSetupPage(state: wifi));
     }
 

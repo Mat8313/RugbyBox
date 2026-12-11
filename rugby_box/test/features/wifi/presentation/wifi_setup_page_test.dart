@@ -6,6 +6,7 @@ import 'package:rugby_box/app/home_carousel.dart';
 import 'package:rugby_box/app/rugby_box_app.dart';
 import 'package:rugby_box/core/config/app_config.dart';
 import 'package:rugby_box/core/data/data_providers.dart';
+import 'package:rugby_box/core/network/wifi_setup.dart';
 import 'package:rugby_box/core/network/wifi_state.dart';
 import 'package:rugby_box/core/ui/box_palette.dart';
 import 'package:rugby_box/features/wifi/presentation/wifi_setup_page.dart';
@@ -76,6 +77,7 @@ void main() {
               ),
               espnDataSourceProvider.overrideWithValue(const StuckDataSource()),
               wifiStateProvider.overrideWithValue(AsyncData(state)),
+              wifiSetupVisibleProvider.overrideWithBuild((_, _) => true),
             ],
             child: const RugbyBoxApp(),
           ),
