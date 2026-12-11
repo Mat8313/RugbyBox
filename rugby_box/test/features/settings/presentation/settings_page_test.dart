@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rugby_box/app/rugby_box_app.dart';
 import 'package:rugby_box/core/config/app_config.dart';
 import 'package:rugby_box/core/data/data_providers.dart';
+import 'package:rugby_box/core/network/wifi_forget.dart';
 import 'package:rugby_box/core/ui/box_palette.dart';
 import 'package:rugby_box/features/favorite/presentation/favorite_providers.dart';
+import 'package:rugby_box/features/onboarding/presentation/onboarding_page.dart';
 import 'package:rugby_box/features/settings/domain/settings.dart';
 import 'package:rugby_box/features/settings/presentation/settings_notifier.dart';
 import 'package:rugby_box/features/settings/presentation/settings_page.dart';
@@ -201,23 +203,103 @@ void main() {
   });
 
   group('RugbyBoxApp et les réglages', () {
-    Future<void> pumpApp(WidgetTester tester, Settings settings) async {
+    late _CountingWifiForget wifi;
+
+    Future<ProviderContainer> pumpApp(
+      WidgetTester tester,
+      Settings settings,
+    ) async {
       tester.view.physicalSize = const Size(853, 480);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      wifi = _CountingWifiForget();
+      final container = ProviderContainer.test(
+        overrides: [
+          appConfigProvider.overrideWithValue(
+            const AppConfig(useMockData: true),
+          ),
+          espnDataSourceProvider.overrideWithValue(const StuckDataSource()),
+          initialSettingsProvider.overrideWithValue(settings),
+          wifiForgetProvider.overrideWithValue(wifi),
+        ],
+      );
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            appConfigProvider.overrideWithValue(
-              const AppConfig(useMockData: true),
-            ),
-            espnDataSourceProvider.overrideWithValue(const StuckDataSource()),
-            initialSettingsProvider.overrideWithValue(settings),
-          ],
+        UncontrolledProviderScope(
+          container: container,
           child: const RugbyBoxApp(),
         ),
       );
+      return container;
     }
+
+    /// Appui long, puis « Remise à zéro » : la question est posée.
+    Future<void> askReset(WidgetTester tester) async {
+      await tester.longPress(find.byType(Scaffold).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Remise à zéro'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    testWidgets('« Remise à zéro » demande toujours confirmation', (
+      tester,
+    ) async {
+      final container = await pumpApp(
+        tester,
+        const Settings(favoriteTeamId: '25922'),
+      );
+
+      await askReset(tester);
+
+      expect(find.text('Remettre la box à zéro ?'), findsOneWidget);
+      expect(container.read(favoriteTeamIdProvider), '25922');
+      expect(wifi.calls, 0);
+    });
+
+    testWidgets('« Annuler » ne touche à rien', (tester) async {
+      final container = await pumpApp(
+        tester,
+        const Settings(favoriteTeamId: '25922'),
+      );
+      await askReset(tester);
+
+      await tester.tap(find.text('Annuler'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('Remettre la box à zéro ?'), findsNothing);
+      expect(find.byType(SettingsPage), findsOneWidget);
+      expect(container.read(favoriteTeamIdProvider), '25922');
+      expect(wifi.calls, 0);
+    });
+
+    testWidgets(
+      '« Tout effacer » : Wi-Fi oublié, retour au premier démarrage',
+      (tester) async {
+        final container = await pumpApp(
+          tester,
+          const Settings(
+            favoriteTeamId: '25922',
+            orientation: ScreenOrientation.portrait,
+          ),
+        );
+        await askReset(tester);
+
+        await tester.tap(find.text('Tout effacer'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(
+          container.read(settingsProvider),
+          const Settings(setupDone: false),
+        );
+        expect(wifi.calls, 1);
+        expect(find.byType(SettingsPage), findsNothing);
+        expect(find.byType(OnboardingPage), findsOneWidget);
+        expect(find.text('Bienvenue !'), findsOneWidget);
+      },
+    );
 
     int quarterTurns(WidgetTester tester) => tester
         .widget<RotatedBox>(find.byKey(const ValueKey('orientation')))
@@ -252,4 +334,14 @@ void main() {
       expect(portraitQuarterTurns % 2, 1);
     });
   });
+}
+
+class _CountingWifiForget implements WifiForget {
+  int calls = 0;
+
+  @override
+  Future<bool> forgetNetworks() async {
+    calls++;
+    return true;
+  }
 }

@@ -83,16 +83,23 @@ class SettingsPage extends ConsumerWidget {
                     onChanged: notifier.setOrientation,
                   ),
                   const SizedBox(height: 6),
-                  _WideButton(
-                    label:
-                        'Compétitions suivies · '
-                        '${settings.followedCompetitionIds.length}',
-                    icon: Icons.chevron_right_rounded,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const CompetitionsPage(),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _WideButton(
+                          label:
+                              'Compétitions suivies · '
+                              '${settings.followedCompetitionIds.length}',
+                          icon: Icons.chevron_right_rounded,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const CompetitionsPage(),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      _ResetButton(onConfirmed: notifier.factoryReset),
+                    ],
                   ),
                 ],
               );
@@ -356,6 +363,103 @@ class _WideButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// « Remise à zéro » : discret (texte en sourdine, en bout de ligne) et
+/// toujours confirmé, car il efface tout, Wi-Fi compris.
+///
+/// Confirmé, il ferme les réglages : l'écran d'accueil passe aussitôt au
+/// parcours du premier démarrage (réglages remis à zéro), pendant que la
+/// box oublie son Wi-Fi.
+class _ResetButton extends StatelessWidget {
+  const _ResetButton({required this.onConfirmed});
+
+  final Future<void> Function() onConfirmed;
+
+  Future<void> _confirm(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => const _ResetDialog(),
+    );
+    if (confirmed != true || !context.mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    await onConfirmed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(3),
+      child: Material(
+        color: palette.tile,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _confirm(context),
+          child: SizedBox(
+            height: 48,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  Icon(Icons.restart_alt_rounded, color: palette.muted),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Remise à zéro',
+                    style: TextStyle(
+                      color: palette.muted,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// « Tout effacer ? » : dit ce qui sera perdu, et ce qu'il faudra refaire.
+class _ResetDialog extends StatelessWidget {
+  const _ResetDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    final danger = Theme.of(context).colorScheme.error;
+    return AlertDialog(
+      backgroundColor: palette.tile,
+      title: Text(
+        'Remettre la box à zéro ?',
+        style: TextStyle(
+          color: palette.foreground,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      content: Text(
+        // « Wi‑Fi » : trait d'union insécable, jamais coupé en fin de ligne.
+        'Les réglages sont effacés et la box oublie son Wi‑Fi. '
+        'Le premier démarrage recommence : il faudra la reconnecter '
+        'avec le QR code.',
+        style: TextStyle(color: palette.foreground, height: 1.3),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text('Annuler', style: TextStyle(color: palette.foreground)),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: danger),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Tout effacer'),
+        ),
+      ],
     );
   }
 }
