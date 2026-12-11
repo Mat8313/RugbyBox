@@ -9,7 +9,11 @@ typedef RunProcess = Future<ProcessResult> Function(
   List<String> arguments,
 );
 
-/// Déballe avec le `tar` du système (présent sur Pi OS Lite).
+/// Déballe avec le `tar` du système (présent sur Pi OS Lite), puis donne
+/// les fichiers au propriétaire du dossier des versions.
+///
+/// L'updater tourne en root : sans ce `chown`, `deploy.ps1` (utilisateur
+/// `rugby`, sans mot de passe sudo) ne pourrait plus faire le ménage.
 class TarExtractor implements Extractor {
   const TarExtractor({this.run = Process.run});
 
@@ -17,11 +21,16 @@ class TarExtractor implements Extractor {
 
   @override
   Future<void> extract(File archive, Directory into) async {
-    final result = await run('tar', ['-xzf', archive.path, '-C', into.path]);
+    await _check('tar', ['-xzf', archive.path, '-C', into.path]);
+    await _check('chown', ['-R', '--reference=${into.parent.path}', into.path]);
+  }
+
+  Future<void> _check(String executable, List<String> arguments) async {
+    final result = await run(executable, arguments);
     if (result.exitCode != 0) {
       throw ProcessException(
-        'tar',
-        ['-xzf', archive.path],
+        executable,
+        arguments.take(2).toList(),
         '${result.stderr}',
         result.exitCode,
       );

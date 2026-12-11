@@ -15,6 +15,16 @@ here=$(dirname "$(readlink -f "$0")")
 # 1. Dossiers des versions, à rugby (deploy.ps1 y copie sans sudo).
 install -d -o rugby -g rugby /opt/rugbybox /opt/rugbybox/releases
 
+# 1 bis. deploy.ps1 relance l'app par ssh, sans terminal pour taper un mot
+#    de passe : rugby peut lancer CETTE commande sans mot de passe, et rien
+#    d'autre. Vérifiée par visudo avant d'être posée : une règle cassée
+#    bloquerait sudo tout entier.
+rule=$(mktemp)
+echo 'rugby ALL=(root) NOPASSWD: /usr/bin/systemctl restart rugbybox' > "$rule"
+visudo -cf "$rule" >/dev/null
+install -m 440 -o root -g root "$rule" /etc/sudoers.d/rugbybox
+rm -f "$rule"
+
 # 2. Le service.
 # tr : au cas où le fichier aurait pris des fins de ligne Windows.
 tr -d '\r' < "$here/rugbybox.service" > /etc/systemd/system/rugbybox.service

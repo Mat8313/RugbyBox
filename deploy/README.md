@@ -39,9 +39,9 @@ la dernière release) :
 ```powershell
 cd updater; dart compile exe --target-os linux --target-arch arm64 bin/rugbybox_updater.dart -o ../deploy/rugbybox-updater; cd ..
 scp -r deploy rugby@rugbybox.local:~/deploy
-ssh rugby@rugbybox.local "sudo sh ~/deploy/install.sh"
+ssh -t rugby@rugbybox.local "sudo sh ~/deploy/install.sh"
 .\deploy\deploy.ps1
-ssh rugby@rugbybox.local "sudo reboot"
+ssh -t rugby@rugbybox.local "sudo reboot"
 ```
 
 ## Au quotidien
@@ -108,7 +108,7 @@ box :
 
 ```powershell
 ssh rugby@rugbybox.local "systemctl list-timers rugbybox-updater"   # prochain passage
-ssh rugby@rugbybox.local "sudo systemctl start rugbybox-updater"    # tout de suite
+ssh -t rugby@rugbybox.local "sudo systemctl start rugbybox-updater"    # tout de suite
 ssh rugby@rugbybox.local "journalctl -u rugbybox-updater"           # ce qu'il a fait
 ```
 
@@ -120,7 +120,7 @@ pour qu'un essai en cours ne disparaisse pas à 4 h. Pour revenir aux
 releases :
 
 ```powershell
-ssh rugby@rugbybox.local "sudo /opt/rugbybox/updater/rugbybox-updater --force"
+ssh -t rugby@rugbybox.local "sudo /opt/rugbybox/updater/rugbybox-updater --force"
 ```
 
 Il installe la dernière release ; la version manuelle reste à côté (une

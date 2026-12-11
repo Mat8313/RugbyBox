@@ -40,7 +40,7 @@ current=$(basename "$(readlink -f /opt/rugbybox/current)")
 previous=$(ls -1t | grep -v -x "$current" | head -n 1)
 [ -n "$previous" ] || { echo "Aucune version précédente"; exit 1; }
 ln -sfn "/opt/rugbybox/releases/$previous" /opt/rugbybox/current
-sudo systemctl restart rugbybox
+sudo -n systemctl restart rugbybox
 echo "Revenu à $previous"
 '@
   exit 0
@@ -72,11 +72,11 @@ set -e
 sed -i 's/\r$//' $target/run.sh
 chmod +x $target/run.sh
 ln -sfn $target /opt/rugbybox/current
-sudo systemctl restart rugbybox
+sudo -n systemctl restart rugbybox
 # Les 3 plus récentes par date (-t), pas par nom : « 2026… » se trie avant
 # « v… », et un tri par nom effacerait la version qu'on vient de poser.
-# sudo : les versions posées par l'updater (root) appartiennent à root.
-cd /opt/rugbybox/releases && ls -1t | tail -n +4 | xargs -r sudo rm -rf
+# Sans sudo : l'updater donne ses versions à rugby (chown).
+cd /opt/rugbybox/releases && ls -1t | tail -n +4 | xargs -r rm -rf
 echo "Version active : $version"
 echo "Mises à jour nocturnes suspendues tant qu'elle reste active"
 echo "(reprendre : sudo /opt/rugbybox/updater/rugbybox-updater --force)"

@@ -77,9 +77,48 @@ void main() {
       expect(made.exitCode, 0, reason: '${made.stderr}');
       final into = Directory('${dir.path}/out')..createSync();
 
-      await const TarExtractor().extract(archive, into);
+      // Le vrai tar ; chown est vérifié à part (pas de propriétaires Unix
+      // sous Windows).
+      await TarExtractor(
+        run: (executable, arguments) => executable == 'chown'
+            ? Future.value(ProcessResult(0, 0, '', ''))
+            : Process.run(executable, arguments),
+      ).extract(archive, into);
 
       expect(File('${into.path}/run.sh').readAsStringSync(), '#!/bin/sh');
+    });
+
+    test('donne la version au propriétaire du dossier des versions', () async {
+      final calls = <List<String>>[];
+      final into = Directory('${dir.path}/releases/.tmp-v2');
+
+      await TarExtractor(
+        run: (executable, arguments) async {
+          calls.add([executable, ...arguments]);
+          return ProcessResult(0, 0, '', '');
+        },
+      ).extract(File('a.tar.gz'), into);
+
+      expect(calls, [
+        ['tar', '-xzf', 'a.tar.gz', '-C', into.path],
+        ['chown', '-R', '--reference=${dir.path}/releases', into.path],
+      ]);
+    });
+
+    test('lève une ProcessException si chown échoue', () async {
+      await expectLater(
+        TarExtractor(
+          run: (executable, _) async => executable == 'chown'
+              ? ProcessResult(0, 1, '', 'interdit')
+              : ProcessResult(0, 0, '', ''),
+        ).extract(File('a.tar.gz'), Directory('${dir.path}/r/x')),
+        throwsA(
+          isA<ProcessException>()
+              .having((e) => e.executable, 'executable', 'chown')
+              .having((e) => e.message, 'message', 'interdit')
+              .having((e) => e.errorCode, 'errorCode', 1),
+        ),
+      );
     });
 
     test('lève une ProcessException sur une archive abîmée', () async {
