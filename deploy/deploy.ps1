@@ -26,7 +26,14 @@ $app = Join-Path $repo 'rugby_box'
 $bundle = Join-Path $app 'build\flutter-pi\pi4-64'
 
 function Invoke-Pi([string]$command) {
-  ssh $PiHost $command
+  # Le script passe par l'entrée standard (bash -s), pas en argument :
+  # PowerShell 5.1 mange les guillemets doubles des arguments des
+  # programmes externes. Sans les \r des fins de ligne Windows (bash lirait
+  # « set -e\r »), et en UTF-8 pour les accents. PowerShell 5.1 ajoute
+  # quand même une marque UTF-8 (BOM) en tête : sed l'enlève sur le Pi.
+  $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+  ($command -replace "`r", '') |
+    ssh $PiHost 'sed ''1s/^\xEF\xBB\xBF//'' | bash -s'
   if ($LASTEXITCODE -ne 0) { throw "Échec sur le Pi : $command" }
 }
 
