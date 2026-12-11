@@ -14,6 +14,7 @@ import '../features/favorite/presentation/favorite_page.dart';
 import '../features/favorite/presentation/favorite_providers.dart';
 import '../features/fixtures/presentation/matches_screen.dart';
 import '../features/multiplex/presentation/multiplex_page.dart';
+import '../features/onboarding/presentation/onboarding_page.dart';
 import '../features/settings/domain/settings.dart';
 import '../features/settings/presentation/settings_notifier.dart';
 import '../features/settings/presentation/settings_page.dart';
@@ -145,6 +146,11 @@ class _Home extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Premier démarrage : le parcours d'abord, Wi-Fi compris.
+    if (!ref.watch(settingsProvider.select((s) => s.setupDone))) {
+      return const Scaffold(body: OnboardingPage());
+    }
+
     final hasMultiplex = ref.watch(
       multiplexProvider.select((matches) => matches.isNotEmpty),
     );

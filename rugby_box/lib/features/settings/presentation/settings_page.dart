@@ -70,7 +70,7 @@ class SettingsPage extends ConsumerWidget {
                   ),
                   _SectionTitle('Équipe favorite', palette: palette),
                   Expanded(
-                    child: _ClubGrid(
+                    child: ClubGrid(
                       columns: isLandscape ? 7 : 4,
                       selectedId: settings.favoriteTeamId,
                       onSelected: notifier.setFavoriteTeam,
@@ -78,7 +78,7 @@ class SettingsPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 12),
                   _SectionTitle('Sens de la box', palette: palette),
-                  _OrientationChoice(
+                  OrientationChoice(
                     value: settings.orientation,
                     onChanged: notifier.setOrientation,
                   ),
@@ -129,8 +129,9 @@ class _SectionTitle extends StatelessWidget {
 
 /// La grille des clubs : les lignes se partagent la hauteur disponible,
 /// chaque case garde la même taille.
-class _ClubGrid extends StatelessWidget {
-  const _ClubGrid({
+class ClubGrid extends StatelessWidget {
+  const ClubGrid({
+    super.key,
     required this.columns,
     required this.selectedId,
     required this.onSelected,
@@ -238,8 +239,12 @@ class ClubChoice extends StatelessWidget {
 }
 
 /// Deux gros boutons : Paysage / Portrait.
-class _OrientationChoice extends StatelessWidget {
-  const _OrientationChoice({required this.value, required this.onChanged});
+class OrientationChoice extends StatelessWidget {
+  const OrientationChoice({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
 
   final ScreenOrientation value;
   final ValueChanged<ScreenOrientation> onChanged;
@@ -366,10 +371,6 @@ class CompetitionsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = BoxPalette.of(context);
-    final followed = ref.watch(
-      settingsProvider.select((s) => s.followedCompetitionIds),
-    );
-    final notifier = ref.read(settingsProvider.notifier);
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -381,7 +382,6 @@ class CompetitionsPage extends ConsumerWidget {
               final columns = constraints.maxWidth > constraints.maxHeight
                   ? 2
                   : 1;
-              final rows = (allCompetitions.length / columns).ceil();
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -415,39 +415,57 @@ class CompetitionsPage extends ConsumerWidget {
                       style: TextStyle(color: palette.muted, fontSize: 13),
                     ),
                   ),
-                  for (var row = 0; row < rows; row++)
-                    Expanded(
-                      child: Row(
-                        children: [
-                          for (var column = 0; column < columns; column++)
-                            Expanded(
-                              child: switch (row * columns + column) {
-                                final i when i < allCompetitions.length =>
-                                  CompetitionChoice(
-                                    competition: allCompetitions[i],
-                                    followed: followed.contains(
-                                      allCompetitions[i].id,
-                                    ),
-                                    onTap: () =>
-                                        notifier.setCompetitionFollowed(
-                                          allCompetitions[i].id,
-                                          followed: !followed.contains(
-                                            allCompetitions[i].id,
-                                          ),
-                                        ),
-                                  ),
-                                _ => const SizedBox.shrink(),
-                              },
-                            ),
-                        ],
-                      ),
-                    ),
+                  Expanded(child: CompetitionGrid(columns: columns)),
                 ],
               );
             },
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Une case par compétition du catalogue, cochée ou non, sur [columns]
+/// colonnes : les lignes se partagent la hauteur disponible. Chaque appui
+/// s'applique et s'enregistre tout de suite.
+class CompetitionGrid extends ConsumerWidget {
+  const CompetitionGrid({super.key, required this.columns});
+
+  final int columns;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final followed = ref.watch(
+      settingsProvider.select((s) => s.followedCompetitionIds),
+    );
+    final notifier = ref.read(settingsProvider.notifier);
+    final rows = (allCompetitions.length / columns).ceil();
+    return Column(
+      children: [
+        for (var row = 0; row < rows; row++)
+          Expanded(
+            child: Row(
+              children: [
+                for (var column = 0; column < columns; column++)
+                  Expanded(
+                    child: switch (row * columns + column) {
+                      final i when i < allCompetitions.length =>
+                        CompetitionChoice(
+                          competition: allCompetitions[i],
+                          followed: followed.contains(allCompetitions[i].id),
+                          onTap: () => notifier.setCompetitionFollowed(
+                            allCompetitions[i].id,
+                            followed: !followed.contains(allCompetitions[i].id),
+                          ),
+                        ),
+                      _ => const SizedBox.shrink(),
+                    },
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
