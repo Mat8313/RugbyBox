@@ -80,6 +80,55 @@ ssh rugby@rugbybox.local "nmcli connection show"                # les Wi-Fi rete
 de la maison : le SSH ne répond plus. Pour la reprendre en main, la
 reconnecter par le portail (ou brancher un câble Ethernet).
 
+## Lecture seule (protection contre les coupures)
+
+La box est débranchée sans être éteinte : la partition système est figée
+(overlay en mémoire, rien n'y est écrit), et ce qui doit survivre vit sur une
+partition de données ext4 étiquetée **`rugbydata`**, montée en `/data` :
+versions de l'app (`/opt/rugbybox`), réglages et caches
+(`/var/lib/rugbybox`), versions refusées par l'updater, Wi-Fi du portail,
+état de comitup, dernière heure connue, journal (64 Mo maximum).
+
+```
+/dev/mmcblk0p1  512 Mo   bootfs     /boot/firmware (lecture seule)
+/dev/mmcblk0p2   20 Gio  rootfs     /  (figé : overlay en mémoire)
+/dev/mmcblk0p3  le reste rugbydata  /data
+```
+
+La partition de données se crée une fois, carte **non utilisée** : Pi
+démarré sur une clé USB (ordre de démarrage `BOOT_ORDER=0xf14` avec
+`rpi-eeprom-config`, puis retour à `0xf41`), rétrécir `rootfs` à 20 Gio
+(`e2fsck -f`, `resize2fs`, puis `sfdisk -N 2`) et créer la partition 3 en
+ext4 avec `mkfs.ext4 -L rugbydata`, alignée sur 4 Mio.
+
+Puis, sur la box démarrée normalement (le script est rangé sur `/data`, la
+seule place qui survit une fois la vitre posée) :
+
+```powershell
+scp deploy/lecture-seule.sh rugby@rugbybox.local:~/
+ssh -t rugby@rugbybox.local "sudo sh ~/lecture-seule.sh donnees && sudo install -D -m 755 ~/lecture-seule.sh /data/outils/lecture-seule.sh && sudo reboot"
+ssh -t rugby@rugbybox.local "sudo sh /data/outils/lecture-seule.sh activer && sudo reboot"
+```
+
+`activer` écrit `overlayroot=tmpfs:recurse=0` dans `cmdline.txt` :
+**`recurse=0` est indispensable**. Sans lui, overlayroot met aussi `/data`
+sous la vitre, et réglages, Wi-Fi et mises à jour sont perdus à chaque
+redémarrage. Vérification : `touch /var/lib/rugbybox/x`, le fichier doit
+apparaître dans `/data/rugbybox/`.
+
+Le service `systemd-remount-fs` apparaît en échec : effet connu
+d'overlayroot (systemd tente de remonter la racine, un overlay), sans
+conséquence.
+
+**Maintenance** (`install.sh`, `apt`, tout changement du système) : la
+lever, faire le changement, puis la remettre. Les mises à jour de l'app
+(updater, `deploy.ps1`) n'en ont pas besoin : elles écrivent sur `/data`.
+
+```powershell
+ssh -t rugby@rugbybox.local "sudo sh /data/outils/lecture-seule.sh desactiver && sudo reboot"
+ssh -t rugby@rugbybox.local "sudo sh /data/outils/lecture-seule.sh activer && sudo reboot"
+```
+
 ## Écussons
 
 Les écussons sont des marques des clubs : **jamais dans le dépôt** (public).
