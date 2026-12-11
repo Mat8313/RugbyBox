@@ -1,6 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rugby_box/app/splash.dart';
+import 'package:rugby_box/core/data/competitions.dart';
+import 'package:rugby_box/core/domain/match.dart';
+import 'package:rugby_box/core/domain/standing_row.dart';
+import 'package:rugby_box/features/fixtures/presentation/matches_notifier.dart';
+import 'package:rugby_box/features/standings/presentation/standings_notifier.dart';
 
 /// Le « tout est chargé » des tests, qu'on bascule à la main.
 final _loaded = NotifierProvider<_Loaded, bool>(_Loaded.new);
@@ -12,7 +19,54 @@ class _Loaded extends Notifier<bool> {
   void done() => state = true;
 }
 
+class _Matches extends MatchesNotifier {
+  _Matches({required this.ready});
+
+  final bool ready;
+
+  @override
+  Future<List<Match>> build() =>
+      ready ? Future.value(const []) : Completer<List<Match>>().future;
+}
+
+class _Standings extends StandingsNotifier {
+  _Standings(super.competition, {required this.ready});
+
+  final bool ready;
+
+  @override
+  Future<List<StandingRow>> build() =>
+      ready ? Future.value(const []) : Completer<List<StandingRow>>().future;
+}
+
 void main() {
+  group('startupLoadedProvider', () {
+    Future<bool> loaded({
+      required bool matches,
+      required bool standings,
+    }) async {
+      final container = ProviderContainer.test(
+        overrides: [
+          matchesProvider.overrideWith(() => _Matches(ready: matches)),
+          standingsProvider(top14)
+              .overrideWith(() => _Standings(top14, ready: standings)),
+        ],
+      );
+      container.listen(startupLoadedProvider, (_, _) {});
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      return container.read(startupLoadedProvider);
+    }
+
+    test('vrai quand les matchs et le classement sont là', () async {
+      expect(await loaded(matches: true, standings: true), isTrue);
+    });
+
+    test('attend les deux', () async {
+      expect(await loaded(matches: true, standings: false), isFalse);
+      expect(await loaded(matches: false, standings: true), isFalse);
+    });
+  });
+
   group('isSettled', () {
     test('une valeur ou une erreur : chargement terminé', () {
       expect(isSettled(const AsyncData(1)), isTrue);
