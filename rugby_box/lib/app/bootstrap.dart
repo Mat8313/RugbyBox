@@ -9,6 +9,8 @@ import '../core/data/data_providers.dart';
 import '../core/data/espn/asset_espn_data_source.dart';
 import '../core/data/espn/caching_espn_data_source.dart';
 import '../core/data/espn/http_espn_data_source.dart';
+import '../core/display/backlight.dart';
+import '../core/display/default_backlight.dart';
 import '../core/network/default_wifi_state.dart';
 import '../core/network/wifi_state.dart';
 import '../core/storage/default_json_store.dart';
@@ -18,6 +20,7 @@ import '../core/time/clock_sync.dart';
 import '../core/time/default_clock_sync.dart';
 import '../features/settings/presentation/settings_notifier.dart';
 import 'rugby_box_app.dart';
+import 'screen_power.dart';
 import 'splash.dart';
 
 /// Assemble et démarre l'application. Appelé une seule fois, par un `main`.
@@ -44,6 +47,8 @@ Future<void> bootstrap(
         initialSettingsProvider.overrideWithValue(settings),
         clockSyncCheckProvider.overrideWithValue(createDefaultClockSyncCheck()),
         splashVisibleProvider.overrideWith(() => SplashNotifier(enabled: true)),
+        screenOnProvider.overrideWith(() => ScreenOnNotifier(enabled: true)),
+        backlightProvider.overrideWithValue(createDefaultBacklight()),
         wifiStateReaderProvider.overrideWithValue(
           createDefaultWifiStateReader(),
         ),

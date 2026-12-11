@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/config/app_config.dart';
 import '../core/data/competitions.dart';
+import '../core/display/backlight.dart';
 import '../core/domain/competition.dart';
 import '../core/network/wifi_setup.dart';
 import '../core/network/wifi_state.dart';
@@ -21,6 +22,7 @@ import '../features/standings/presentation/standings_screen.dart';
 import '../features/wifi/presentation/wifi_setup_page.dart';
 import 'day_night.dart';
 import 'home_carousel.dart';
+import 'screen_power.dart';
 import 'splash.dart';
 import 'splash_page.dart';
 import 'touch_scroll_behavior.dart';
@@ -66,14 +68,49 @@ class RugbyBoxApp extends ConsumerWidget {
       ),
       // Autour de toutes les pages (réglages compris) : le tactile suit la
       // rotation, Flutter retourne aussi les coordonnées des appuis.
-      builder: (context, child) => RotatedBox(
-        key: const ValueKey('orientation'),
-        quarterTurns: orientation == ScreenOrientation.portrait
-            ? portraitQuarterTurns
-            : 0,
-        child: child,
+      builder: (context, child) => _ScreenPower(
+        child: RotatedBox(
+          key: const ValueKey('orientation'),
+          quarterTurns: orientation == ScreenOrientation.portrait
+              ? portraitQuarterTurns
+              : 0,
+          child: child,
+        ),
       ),
       home: _Startup(child: _Home(showMockTag: config.useMockData)),
+    );
+  }
+}
+
+/// Allume ou éteint le rétroéclairage selon [screenOnProvider], dès le
+/// démarrage (une app relancée en journée rallume un écran resté éteint),
+/// et rallume l'écran au moindre appui, sans gêner les gestes.
+class _ScreenPower extends ConsumerStatefulWidget {
+  const _ScreenPower({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_ScreenPower> createState() => _ScreenPowerState();
+}
+
+class _ScreenPowerState extends ConsumerState<_ScreenPower> {
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(
+      screenOnProvider,
+      (_, on) => ref.read(backlightProvider).setOn(on),
+      fireImmediately: true,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => ref.read(screenOnProvider.notifier).wake(),
+      child: widget.child,
     );
   }
 }
