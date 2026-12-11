@@ -19,18 +19,30 @@ void main() {
         'favoriteTeamId': '25922',
         'orientation': 'portrait',
         'followedCompetitionIds': defaultFollowedCompetitionIds.toList(),
+        'setupDone': true,
       });
     });
   });
 
   group('settingsFromJson, document absent ou abîmé', () {
-    test('rend les réglages par défaut sans document', () {
-      expect(settingsFromJson(null), const Settings());
+    test('sans document : premier démarrage, parcours à faire', () {
+      expect(settingsFromJson(null), const Settings(setupDone: false));
     });
 
-    test('rend les réglages par défaut pour autre chose qu’un objet', () {
-      expect(settingsFromJson([1, 2]), const Settings());
-      expect(settingsFromJson('portrait'), const Settings());
+    test('autre chose qu’un objet : tout est perdu, parcours à refaire', () {
+      expect(settingsFromJson([1, 2]), const Settings(setupDone: false));
+      expect(settingsFromJson('portrait'), const Settings(setupDone: false));
+    });
+
+    test('un document d’avant le parcours : box déjà réglée', () {
+      expect(settingsFromJson(<String, Object>{}).setupDone, isTrue);
+    });
+
+    test('lit le parcours terminé ou non', () {
+      expect(settingsFromJson({'setupDone': false}).setupDone, isFalse);
+      expect(settingsFromJson({'setupDone': true}).setupDone, isTrue);
+      // Abîmé : on ne réimpose pas le parcours à qui l'a déjà fait.
+      expect(settingsFromJson({'setupDone': 'non'}).setupDone, isTrue);
     });
 
     test('garde chaque champ valide, même si l’autre ne l’est pas', () {

@@ -37,6 +37,13 @@ void main() {
     );
   });
 
+  test(
+    'le nom du fichier ne change jamais : les box déjà réglées le relisent',
+    () {
+      expect(settingsDocument, 'reglages');
+    },
+  );
+
   group('loadSettings', () {
     test('relit les réglages enregistrés', () async {
       await store.write(settingsDocument, {
@@ -53,14 +60,43 @@ void main() {
       );
     });
 
-    test('rend les réglages par défaut au premier démarrage', () async {
-      expect(await loadSettings(MemoryJsonStore()), const Settings());
-    });
+    test(
+      'au premier démarrage : réglages par défaut, parcours à faire',
+      () async {
+        expect(
+          await loadSettings(MemoryJsonStore()),
+          const Settings(setupDone: false),
+        );
+      },
+    );
   });
 
   group('SettingsNotifier', () {
     test('part des réglages lus au démarrage', () {
       expect(container.read(settingsProvider).favoriteTeamId, '25922');
+    });
+
+    test('termine le parcours et l’enregistre, choix compris', () async {
+      final first = ProviderContainer.test(
+        overrides: [
+          jsonStoreProvider.overrideWithValue(store),
+          initialSettingsProvider.overrideWithValue(
+            const Settings(setupDone: false),
+          ),
+        ],
+      );
+      final notifier = first.read(settingsProvider.notifier);
+      await notifier.setFavoriteTeam('25922');
+      // Coupure ici : le parcours reprendra au prochain démarrage.
+      expect((await loadSettings(store)).setupDone, isFalse);
+
+      await notifier.completeSetup();
+
+      expect(first.read(settingsProvider).setupDone, isTrue);
+      expect(
+        await loadSettings(store),
+        const Settings(favoriteTeamId: '25922'),
+      );
     });
 
     test('change le favori et l’enregistre', () async {

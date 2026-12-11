@@ -8,6 +8,7 @@ Map<String, Object> settingsToJson(Settings settings) => {
   'favoriteTeamId': settings.favoriteTeamId,
   'orientation': settings.orientation.name,
   'followedCompetitionIds': settings.followedCompetitionIds.toList(),
+  'setupDone': settings.setupDone,
 };
 
 /// Les réglages lus dans [json], champ par champ : un champ absent, abîmé
@@ -15,12 +16,17 @@ Map<String, Object> settingsToJson(Settings settings) => {
 ///
 /// Ne lève jamais : un fichier corrompu ne doit pas empêcher la box de
 /// démarrer.
+///
+/// Sans document lisible (premier démarrage, ou fichier perdu), le parcours
+/// du premier démarrage est à faire. Un document écrit avant ce parcours
+/// n'a pas `setupDone` : sa box est déjà réglée.
 Settings settingsFromJson(Object? json) {
-  if (json is! Map) return const Settings();
+  if (json is! Map) return const Settings(setupDone: false);
 
   final favorite = json['favoriteTeamId'];
   final orientation = json['orientation'];
   final competitions = json['followedCompetitionIds'];
+  final setupDone = json['setupDone'];
   final followed = {
     if (competitions is List)
       for (final id in competitions)
@@ -39,5 +45,7 @@ Settings settingsFromJson(Object? json) {
     followedCompetitionIds: followed.isEmpty
         ? defaultFollowedCompetitionIds
         : followed,
+    // Seul un `false` explicite relance le parcours.
+    setupDone: setupDone != false,
   );
 }

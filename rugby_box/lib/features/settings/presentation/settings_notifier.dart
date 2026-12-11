@@ -55,6 +55,10 @@ class SettingsNotifier extends Notifier<Settings> {
     return _update(state.copyWith(followedCompetitionIds: ids));
   }
 
+  /// Fin du parcours du premier démarrage : la box passe au carrousel, et
+  /// n'y reviendra plus.
+  Future<void> completeSetup() => _update(state.copyWith(setupDone: true));
+
   /// Applique [next] tout de suite, puis l'enregistre.
   ///
   /// Une écriture ratée (carte pleine, en lecture seule) ne doit pas

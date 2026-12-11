@@ -44,6 +44,21 @@ void main() {
     });
   });
 
+  group('Settings, parcours de premier démarrage', () {
+    test('par défaut : déjà fait (seul un premier démarrage le demande)', () {
+      expect(const Settings().setupDone, isTrue);
+    });
+
+    test('compte dans l’égalité et dans copyWith', () {
+      const todo = Settings(setupDone: false);
+      expect(todo, isNot(const Settings()));
+      expect(todo.copyWith(), todo);
+      expect(todo.copyWith(setupDone: true), const Settings());
+      expect(todo.hashCode, const Settings(setupDone: false).hashCode);
+      expect(todo.toString(), contains('setupDone: false'));
+    });
+  });
+
   group('Settings, compétitions suivies', () {
     test('par défaut : celles du catalogue', () {
       expect(

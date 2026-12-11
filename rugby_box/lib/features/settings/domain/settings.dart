@@ -11,6 +11,7 @@ class Settings {
     this.favoriteTeamId = defaultFavoriteTeamId,
     this.orientation = ScreenOrientation.landscape,
     this.followedCompetitionIds = defaultFollowedCompetitionIds,
+    this.setupDone = true,
   });
 
   /// RC Toulon : l'équipe de départ, avant tout réglage.
@@ -24,15 +25,24 @@ class Settings {
   /// Ids ESPN des compétitions affichées. Jamais vide.
   final Set<String> followedCompetitionIds;
 
+  /// Faux tant que le parcours du premier démarrage n'est pas terminé.
+  ///
+  /// Vrai par défaut : seule une carte sans réglages (premier démarrage,
+  /// voir `settingsFromJson`) le demande. Les tests et le simulateur
+  /// arrivent ainsi directement sur le carrousel.
+  final bool setupDone;
+
   Settings copyWith({
     String? favoriteTeamId,
     ScreenOrientation? orientation,
     Set<String>? followedCompetitionIds,
+    bool? setupDone,
   }) => Settings(
     favoriteTeamId: favoriteTeamId ?? this.favoriteTeamId,
     orientation: orientation ?? this.orientation,
     followedCompetitionIds:
         followedCompetitionIds ?? this.followedCompetitionIds,
+    setupDone: setupDone ?? this.setupDone,
   );
 
   @override
@@ -41,17 +51,20 @@ class Settings {
       other.favoriteTeamId == favoriteTeamId &&
       other.orientation == orientation &&
       other.followedCompetitionIds.length == followedCompetitionIds.length &&
-      other.followedCompetitionIds.containsAll(followedCompetitionIds);
+      other.followedCompetitionIds.containsAll(followedCompetitionIds) &&
+      other.setupDone == setupDone;
 
   @override
   int get hashCode => Object.hash(
     favoriteTeamId,
     orientation,
     Object.hashAllUnordered(followedCompetitionIds),
+    setupDone,
   );
 
   @override
   String toString() =>
       'Settings(favoriteTeamId: $favoriteTeamId, orientation: $orientation, '
-      'followedCompetitionIds: $followedCompetitionIds)';
+      'followedCompetitionIds: $followedCompetitionIds, '
+      'setupDone: $setupDone)';
 }
