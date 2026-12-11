@@ -53,7 +53,10 @@ void main() {
         ],
       );
       container.listen(startupLoadedProvider, (_, _) {});
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      // On attend ce qui doit finir, pas une durée : un délai fixe rend le
+      // test instable quand la suite complète charge la machine.
+      if (matches) await container.read(matchesProvider.future);
+      if (standings) await container.read(standingsProvider(top14).future);
       return container.read(startupLoadedProvider);
     }
 
