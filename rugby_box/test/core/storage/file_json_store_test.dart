@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +50,39 @@ void main() {
           .map((entity) => entity.uri.pathSegments.last)
           .toList();
       expect(names, ['reglages.json']);
+    });
+
+    test('deux écritures simultanées du même document réussissent', () async {
+      // Vu sur le Pi : deux pages demandent le même classement en même
+      // temps, et les deux écritures se disputaient le même .tmp.
+      await Future.wait([
+        for (var i = 0; i < 5; i++) store.write('classement', {'v': i}),
+      ]);
+
+      expect(await store.read('classement'), isA<Map<String, dynamic>>());
+      final names = Directory('${dir.path}/var/etat')
+          .listSync()
+          .map((entity) => entity.uri.pathSegments.last)
+          .toList();
+      expect(names, ['classement.json']);
+    });
+
+    test('la dernière écriture demandée gagne', () async {
+      await Future.wait([
+        store.write('classement', {'v': 1}),
+        store.write('classement', {'v': 2}),
+      ]);
+
+      expect(await store.read('classement'), {'v': 2});
+    });
+
+    test('une écriture ratée ne bloque pas les suivantes', () async {
+      final failed = store.write('classement', Object()); // pas du JSON
+      final next = store.write('classement', {'v': 3});
+
+      await expectLater(failed, throwsA(isA<JsonUnsupportedObjectError>()));
+      await next;
+      expect(await store.read('classement'), {'v': 3});
     });
 
     test('traite un fichier abîmé comme absent, et le signale', () async {

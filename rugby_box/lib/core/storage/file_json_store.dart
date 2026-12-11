@@ -7,6 +7,10 @@ import 'json_store.dart';
 
 final _log = Logger('FileJsonStore');
 
+/// La dernière écriture lancée, par chemin de fichier. Hors de la classe :
+/// deux `FileJsonStore` sur le même dossier partagent la file.
+final _pendingWrites = <String, Future<void>>{};
+
 /// Store sur disque : un fichier `<nom>.json` par document dans [directory].
 ///
 /// La box est débranchée sans prévenir : une écriture passe par un fichier
@@ -30,8 +34,28 @@ class const FileJsonStore(final Directory directory) implements JsonStore {
     }
   }
 
+  /// Écrit [json] après les écritures déjà en cours du même document :
+  /// deux écritures simultanées se disputeraient le même `.tmp` (vu sur le
+  /// Pi, quand deux pages demandent le même classement). La dernière
+  /// demandée gagne.
   @override
-  Future<void> write(String name, Object? json) async {
+  Future<void> write(String name, Object? json) {
+    final path = _file(name).path;
+    final previous = _pendingWrites[path] ?? Future<void>.value();
+    // Une écriture ratée ne bloque pas les suivantes.
+    final next = previous
+        .then<void>((_) {}, onError: (Object _) {})
+        .then((_) => _writeNow(name, json));
+    _pendingWrites[path] = next;
+    next.whenComplete(() {
+      if (identical(_pendingWrites[path], next)) {
+        _pendingWrites.remove(path);
+      }
+    }).ignore();
+    return next;
+  }
+
+  Future<void> _writeNow(String name, Object? json) async {
     await directory.create(recursive: true);
     final file = _file(name);
     final temporary = File('${file.path}.tmp');
