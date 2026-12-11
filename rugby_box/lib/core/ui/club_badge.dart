@@ -1,14 +1,44 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/team.dart';
+import '../logos/team_logos.dart';
 import 'club_colors.dart';
 
-/// Pastille ronde aux couleurs du club, avec son sigle.
-///
-/// Tient la place du logo : les vrais logos seront ajoutés sur le boîtier
-/// seulement, hors du dépôt.
-class ClubBadge extends StatelessWidget {
+/// L'écusson du club, ou à défaut une pastille ronde à ses couleurs avec
+/// son sigle : pendant le téléchargement, sans réseau, ou pour un club
+/// qu'ESPN n'a pas (Bayonne, Perpignan, Vannes).
+class ClubBadge extends ConsumerWidget {
   const ClubBadge(this.team, {super.key, this.size = 48});
+
+  final Team team;
+  final double size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final logo = ref.watch(teamLogoProvider(team.id)).value;
+    final pastille = _Pastille(team: team, size: size);
+    if (logo == null) return pastille;
+
+    return SizedBox.square(
+      dimension: size,
+      child: Image.memory(
+        logo,
+        key: ValueKey('logo-${team.id}'),
+        fit: BoxFit.contain,
+        // Décodé à la taille affichée, pas en 500 px : la mémoire du Pi
+        // (1 Go) ne garde que ce qui sert.
+        cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).ceil(),
+        filterQuality: FilterQuality.medium,
+        semanticLabel: team.name,
+        errorBuilder: (_, _, _) => pastille,
+      ),
+    );
+  }
+}
+
+class _Pastille extends StatelessWidget {
+  const _Pastille({required this.team, required this.size});
 
   final Team team;
   final double size;
