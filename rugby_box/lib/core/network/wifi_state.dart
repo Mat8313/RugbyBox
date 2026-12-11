@@ -66,20 +66,17 @@ final wifiPollIntervalProvider = Provider<Duration>(
 );
 
 /// L'état du Wi-Fi, relu régulièrement ; n'émet que quand il change.
-final wifiStateProvider = StreamProvider<WifiState>((ref) async* {
+final wifiStateProvider = StreamProvider<WifiState>((ref) {
   final read = ref.watch(wifiStateReaderProvider);
-  if (read == null) {
-    yield WifiState.unknown;
-    return;
-  }
+  if (read == null) return Stream.value(WifiState.unknown);
   final interval = ref.watch(wifiPollIntervalProvider);
-  WifiState? last;
-  while (true) {
-    final state = await read();
-    if (state != last) {
-      last = state;
-      yield state;
-    }
-    await Future<void>.delayed(interval);
+
+  // Une lecture tout de suite, puis une à chaque tic ; Stream.periodic
+  // s'arrête quand Riverpod se désabonne.
+  Stream<WifiState> poll() async* {
+    yield await read();
+    yield* Stream<void>.periodic(interval).asyncMap((_) => read());
   }
+
+  return poll().distinct();
 });
