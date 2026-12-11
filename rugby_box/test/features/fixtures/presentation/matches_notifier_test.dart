@@ -29,6 +29,22 @@ void main() {
     test('abandonne sur un bug', () {
       expect(retryMatches(0, StateError('null inattendu')), isNull);
     });
+
+    test('une panne réseau attend une minute', () {
+      expect(
+        retryMatches(0, Exception('réseau coupé')),
+        const Duration(minutes: 1),
+      );
+    });
+
+    test('l’heure pas encore synchronisée : réessai rapide', () {
+      // Au démarrage, NTP règle l'heure ~20 s après le lancement de l'app
+      // (mesuré le 11/12) : attendre une minute retarderait les matchs.
+      final error = ClockNotSyncedException(DateTime.utc(2026, 12, 11));
+      expect(retryMatches(0, error), clockRetry);
+      expect(retryMatches(50, error), clockRetry);
+      expect(clockRetry, const Duration(seconds: 5));
+    });
   });
 
   group('refreshDelay', () {
@@ -88,6 +104,34 @@ void main() {
         refreshDelay([_match(MatchStatus.postponed, nowUtc)], nowUtc),
         idleRefresh,
       );
+    });
+
+    // Les bornes exactes : « moins d'une heure » et « plus de trois heures »
+    // sont strictes (trous révélés par les mutants le 11/12).
+    test('pile une heure avant le coup d’envoi : pas encore « bientôt »', () {
+      final kickoff = nowUtc.add(soonWindow);
+      expect(
+        refreshDelay([_match(MatchStatus.planned, kickoff)], nowUtc),
+        idleRefresh,
+      );
+    });
+
+    test('pile trois heures après : déjà oublié', () {
+      final kickoff = nowUtc.subtract(forgottenAfter);
+      expect(
+        refreshDelay([_match(MatchStatus.planned, kickoff)], nowUtc),
+        idleRefresh,
+      );
+    });
+
+    test('les rythmes choisis', () {
+      // Les tests ci-dessus comparent aux constantes : celui-ci fixe leurs
+      // valeurs, qui règlent la charge sur ESPN.
+      expect(liveRefresh, const Duration(seconds: 30));
+      expect(soonRefresh, const Duration(minutes: 5));
+      expect(idleRefresh, const Duration(minutes: 30));
+      expect(soonWindow, const Duration(hours: 1));
+      expect(forgottenAfter, const Duration(hours: 3));
     });
   });
 
