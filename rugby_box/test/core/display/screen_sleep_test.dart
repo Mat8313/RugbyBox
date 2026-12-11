@@ -37,6 +37,16 @@ void main() {
       expect(late.contains(const Duration(hours: 2)), isTrue);
       expect(late.contains(const Duration(hours: 6)), isFalse);
       expect(late.contains(const Duration(hours: 22)), isFalse);
+      expect(late.contains(const Duration(hours: 23)), isTrue);
+    });
+
+    test('début = fin : plage vide (jamais éteint)', () {
+      const none = SleepWindow(
+        start: Duration(hours: 1),
+        end: Duration(hours: 1),
+      );
+      expect(none.contains(const Duration(hours: 1)), isFalse);
+      expect(none.contains(const Duration(hours: 12)), isFalse);
     });
   });
 
