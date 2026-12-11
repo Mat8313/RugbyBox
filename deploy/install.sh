@@ -15,12 +15,13 @@ here=$(dirname "$(readlink -f "$0")")
 # 1. Dossiers des versions, à rugby (deploy.ps1 y copie sans sudo).
 install -d -o rugby -g rugby /opt/rugbybox /opt/rugbybox/releases
 
-# 1 bis. deploy.ps1 relance l'app par ssh, sans terminal pour taper un mot
-#    de passe : rugby peut lancer CETTE commande sans mot de passe, et rien
-#    d'autre. Vérifiée par visudo avant d'être posée : une règle cassée
-#    bloquerait sudo tout entier.
+# 1 bis. Sans mot de passe, rugby peut lancer CES deux commandes, et rien
+#    d'autre : relancer l'app (deploy.ps1, par ssh) et oublier le Wi-Fi
+#    (remise à zéro depuis l'écran, script posé au point 5). Vérifiée par
+#    visudo avant d'être posée : une règle cassée bloquerait sudo tout
+#    entier.
 rule=$(mktemp)
-echo 'rugby ALL=(root) NOPASSWD: /usr/bin/systemctl restart rugbybox' > "$rule"
+echo 'rugby ALL=(root) NOPASSWD: /usr/bin/systemctl restart rugbybox, /usr/local/lib/rugbybox/oublier-wifi.sh' > "$rule"
 visudo -cf "$rule" >/dev/null
 install -m 440 -o root -g root "$rule" /etc/sudoers.d/rugbybox
 rm -f "$rule"
@@ -68,6 +69,11 @@ tr -d '\r' < "$here/wifi-callback.sh" > /usr/local/lib/rugbybox/wifi-callback.sh
 # Propriétaire root : comitup lance le script sous son propriétaire.
 chown root:root /usr/local/lib/rugbybox/wifi-callback.sh
 chmod 755 /usr/local/lib/rugbybox/wifi-callback.sh
+# La remise à zéro (sudoers, point 1 bis). Root et non modifiable par
+# rugby : sinon la règle sudo donnerait root à n'importe quel contenu.
+tr -d '\r' < "$here/oublier-wifi.sh" > /usr/local/lib/rugbybox/oublier-wifi.sh
+chown root:root /usr/local/lib/rugbybox/oublier-wifi.sh
+chmod 755 /usr/local/lib/rugbybox/oublier-wifi.sh
 if [ ! -f /etc/comitup.conf.avant-rugbybox ] && [ -f /etc/comitup.conf ]; then
   cp /etc/comitup.conf /etc/comitup.conf.avant-rugbybox
 fi

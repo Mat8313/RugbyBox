@@ -109,6 +109,12 @@ club : `rugby_box/lib/core/data/espn/espn_team_names.dart`.
 Un **appui long** n'importe où sur l'écran ouvre les réglages (équipe
 favorite, sens de la box). Ils sont gardés dans `/var/lib/rugbybox/reglages.json`.
 
+**Remise à zéro** (en bas des réglages, toujours confirmée) : réglages
+d'origine, parcours du premier démarrage, et Wi-Fi retenus oubliés
+(`oublier-wifi.sh`, lancé par `sudo -n` grâce à la règle de
+`/etc/sudoers.d/rugbybox`). La box diffuse alors « RugbyBox » : il faut la
+reconnecter par le QR code. Les écussons et le dernier classement restent.
+
 ## Mises à jour automatiques (OTA)
 
 Publier une version, depuis `RugbyBox/` :
