@@ -13,7 +13,9 @@ import '../core/display/backlight.dart';
 import '../core/display/default_backlight.dart';
 import '../core/logos/default_logo_files.dart';
 import '../core/logos/team_logos.dart';
+import '../core/network/default_wifi_forget.dart';
 import '../core/network/default_wifi_state.dart';
+import '../core/network/wifi_forget.dart';
 import '../core/network/wifi_state.dart';
 import '../core/storage/default_json_store.dart';
 import '../core/storage/heartbeat.dart';
@@ -55,6 +57,7 @@ Future<void> bootstrap(
         wifiStateReaderProvider.overrideWithValue(
           createDefaultWifiStateReader(),
         ),
+        wifiForgetProvider.overrideWithValue(createDefaultWifiForget()),
         // Fichiers embarqués pour développer hors ligne, sinon la vraie API,
         // dont le dernier classement est gardé sur la carte.
         espnDataSourceProvider.overrideWithValue(

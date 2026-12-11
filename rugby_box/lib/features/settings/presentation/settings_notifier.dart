@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 
 import '../../../core/data/competitions.dart';
 import '../../../core/domain/competition.dart';
+import '../../../core/network/wifi_forget.dart';
 import '../../../core/storage/json_store.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../data/settings_codec.dart';
@@ -58,6 +59,16 @@ class SettingsNotifier extends Notifier<Settings> {
   /// Fin du parcours du premier démarrage : la box passe au carrousel, et
   /// n'y reviendra plus.
   Future<void> completeSetup() => _update(state.copyWith(setupDone: true));
+
+  /// Remise à zéro : réglages d'origine, parcours du premier démarrage à
+  /// refaire, et Wi-Fi retenus oubliés.
+  ///
+  /// Les réglages d'abord : l'écran passe au parcours tout de suite, même si
+  /// l'oubli du Wi-Fi (quelques secondes, comitup relancé) échoue.
+  Future<void> factoryReset() async {
+    await _update(const Settings(setupDone: false));
+    await ref.read(wifiForgetProvider).forgetNetworks();
+  }
 
   /// Applique [next] tout de suite, puis l'enregistre.
   ///

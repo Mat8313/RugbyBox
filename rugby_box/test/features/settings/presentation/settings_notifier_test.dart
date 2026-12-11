@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:rugby_box/core/data/competitions.dart';
+import 'package:rugby_box/core/network/wifi_forget.dart';
 import 'package:rugby_box/core/storage/json_store.dart';
 import 'package:rugby_box/core/storage/storage_providers.dart';
 import 'package:rugby_box/features/favorite/presentation/favorite_providers.dart';
@@ -204,4 +205,78 @@ void main() {
       ]);
     });
   });
+
+  group('SettingsNotifier.factoryReset', () {
+    late _RecordingWifiForget wifi;
+    late ProviderContainer reset;
+
+    setUp(() {
+      wifi = _RecordingWifiForget(store);
+      reset = ProviderContainer.test(
+        overrides: [
+          jsonStoreProvider.overrideWithValue(store),
+          wifiForgetProvider.overrideWithValue(wifi),
+          initialSettingsProvider.overrideWithValue(
+            const Settings(
+              favoriteTeamId: '25922',
+              orientation: ScreenOrientation.portrait,
+              followedCompetitionIds: {'270559'},
+            ),
+          ),
+        ],
+      );
+    });
+
+    test('réglages d’origine et parcours à refaire, enregistrés', () async {
+      await reset.read(settingsProvider.notifier).factoryReset();
+
+      expect(reset.read(settingsProvider), const Settings(setupDone: false));
+      // Relus comme au prochain démarrage : toujours le parcours.
+      expect(await loadSettings(store), const Settings(setupDone: false));
+    });
+
+    test(
+      'oublie le Wi-Fi une fois, après avoir enregistré les réglages',
+      () async {
+        await reset.read(settingsProvider.notifier).factoryReset();
+
+        expect(wifi.calls, 1);
+        expect(wifi.writesBefore, 1);
+      },
+    );
+
+    test('carte en lecture seule : le Wi-Fi est quand même oublié', () async {
+      store.broken = true;
+
+      await reset.read(settingsProvider.notifier).factoryReset();
+
+      expect(reset.read(settingsProvider).setupDone, isFalse);
+      expect(wifi.calls, 1);
+    });
+
+    test('déjà à zéro : le Wi-Fi est quand même oublié', () async {
+      final notifier = reset.read(settingsProvider.notifier);
+      await notifier.factoryReset();
+
+      await notifier.factoryReset();
+
+      expect(wifi.calls, 2);
+    });
+  });
+}
+
+/// Compte les oublis, et les écritures du store faites avant chacun.
+class _RecordingWifiForget implements WifiForget {
+  _RecordingWifiForget(this.store);
+
+  final _CountingStore store;
+  int calls = 0;
+  int writesBefore = -1;
+
+  @override
+  Future<bool> forgetNetworks() async {
+    calls++;
+    writesBefore = store.writes;
+    return true;
+  }
 }
