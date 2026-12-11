@@ -33,6 +33,9 @@ final matchesProvider = AsyncNotifierProvider<MatchesNotifier, List<Match>>(
 /// [retryCount] vaut 0 au premier échec, puis 1, 2… Rendre une `Duration`
 /// relance `build` après ce délai ; rendre `null` abandonne pour de bon.
 Duration? retryMatches(int retryCount, Object error) {
+  // L'heure arrive par NTP quelques secondes après le démarrage : vérifier
+  // ne coûte qu'une lecture de fichier, on peut réessayer souvent.
+  if (error is ClockNotSyncedException) return clockRetry;
   // Panne prévue (réseau, ESPN, classement absent) : elle finira par passer.
   // Un bug (Error) ne se réglera pas tout seul : on le laisse visible.
   if (error is Exception) {
@@ -40,6 +43,9 @@ Duration? retryMatches(int retryCount, Object error) {
   }
   return null;
 }
+
+/// Délai de réessai tant que l'horloge n'est pas synchronisée.
+const clockRetry = Duration(seconds: 5);
 
 /// Rythme de rafraîchissement quand un match est en cours.
 const liveRefresh = Duration(seconds: 30);
@@ -87,7 +93,7 @@ class MatchesNotifier extends AsyncNotifier<List<Match>> {
 
     // Heure fausse au démarrage (trop ancienne, ou celle du dernier arrêt
     // remise par timesyncd) : on ne demande rien, `retryMatches` relance
-    // dans 1 min, le temps que NTP mette l'horloge à l'heure.
+    // dans [clockRetry], le temps que NTP mette l'horloge à l'heure.
     if (!isClockPlausible(nowUtc) || !ref.read(clockSyncCheckProvider)()) {
       throw ClockNotSyncedException(nowUtc);
     }
