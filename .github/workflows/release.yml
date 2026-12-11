@@ -39,9 +39,12 @@ jobs:
 
       - name: Construit l'app pour le Pi 4 (ARM64)
         working-directory: rugby_box
+        # « flutter pub global run » est refusé (l'outil a besoin du SDK
+        # Flutter) : on lance l'exécutable installé, comme sous Windows.
         run: |
-          flutter pub global activate flutterpi_tool
-          flutter pub global run flutterpi_tool build --arch=arm64 --cpu=pi4 --release
+          flutter pub global activate flutterpi_tool 0.13.0
+          export PATH="${PUB_CACHE:-$HOME/.pub-cache}/bin:$PATH"
+          flutterpi_tool build --arch=arm64 --cpu=pi4 --release
 
       - name: Emballe l'app
         run: |
