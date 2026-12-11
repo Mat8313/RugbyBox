@@ -13,11 +13,13 @@
   .\deploy\deploy.ps1
   .\deploy\deploy.ps1 -SkipBuild
   .\deploy\deploy.ps1 -Rollback
+  .\deploy\deploy.ps1 -LogosOnly   # seulement les écussons de deploy/logos
 #>
 param(
   [string]$PiHost = 'rugby@rugbybox.local',
   [switch]$SkipBuild,
-  [switch]$Rollback
+  [switch]$Rollback,
+  [switch]$LogosOnly
 )
 $ErrorActionPreference = 'Stop'
 
@@ -52,6 +54,18 @@ echo "Revenu à $previous"
 '@
   exit 0
 }
+
+# Écussons déposés à la main (ceux qu'aucune source en ligne n'a, comme
+# Vannes) : deploy/logos/<id ESPN>.png, ignoré par Git (marques des clubs,
+# dépôt public). La box les lit avant tout téléchargement.
+$logos = @(Get-ChildItem (Join-Path $PSScriptRoot 'logos') -Filter '*.png' -ErrorAction SilentlyContinue)
+if ($logos.Count -gt 0) {
+  Invoke-Pi 'mkdir -p /var/lib/rugbybox/logos'
+  Write-Host "Copie de $($logos.Count) écusson(s) sur $PiHost..."
+  scp -q @($logos.FullName) "${PiHost}:/var/lib/rugbybox/logos/"
+  if ($LASTEXITCODE -ne 0) { throw 'Échec de la copie des écussons (scp)' }
+}
+if ($LogosOnly) { exit 0 }
 
 if (-not $SkipBuild) {
   Push-Location $app

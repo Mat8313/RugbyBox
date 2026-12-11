@@ -21,9 +21,10 @@
 /usr/local/lib/rugbybox/wifi-callback.sh (prévient l'app des états de comitup)
 /run/rugbybox-wifi/state                 (état du Wi-Fi, en mémoire)
 /var/lib/rugbybox/
-├── reglages.json                 (favori, orientation)
+├── reglages.json                 (favori, orientation, parcours fait)
 ├── classement_270559_2027.json   (dernier classement valide)
-└── heartbeat.json                (signal de vie, écrit au premier affichage)
+├── heartbeat.json                (signal de vie, écrit au premier affichage)
+└── logos/<id ESPN>.png           (écussons, téléchargés ou déposés)
 /var/lib/rugbybox-updater/
 └── mauvaises_versions.txt        (versions qui n'ont pas démarré)
 ```
@@ -78,6 +79,30 @@ ssh rugby@rugbybox.local "nmcli connection show"                # les Wi-Fi rete
 ⚠️ Tant que la box est en mode « RugbyBox », elle n'est plus sur le réseau
 de la maison : le SSH ne répond plus. Pour la reprendre en main, la
 reconnecter par le portail (ou brancher un câble Ethernet).
+
+## Écussons
+
+Les écussons sont des marques des clubs : **jamais dans le dépôt** (public).
+La box les cherche dans cet ordre, et garde ceux qu'elle télécharge dans
+`/var/lib/rugbybox/logos/` :
+
+1. sur la carte (`/var/lib/rugbybox/logos/<id ESPN>.png`) ;
+2. chez ESPN (`a.espncdn.com/i/teamlogos/rugby/teams/500/<id>.png`) ;
+3. chez TheSportsDB, pour les 12 équipes qu'ESPN n'a pas
+   (`backupLogoUris` dans `rugby_box/lib/core/logos/team_logos.dart`) ;
+4. sinon, la pastille aux couleurs du club avec son sigle.
+
+Pour une équipe introuvable en ligne (**Vannes**, id `289337`) : déposer
+son écusson en PNG dans `deploy/logos/289337.png` sur le PC (dossier
+ignoré par Git), puis :
+
+```powershell
+.\deploy\deploy.ps1 -LogosOnly      # copie deploy/logos/*.png sur la box
+ssh rugby@rugbybox.local "sudo -n systemctl restart rugbybox"
+```
+
+`deploy.ps1` recopie aussi ce dossier à chaque déploiement. L'id ESPN d'un
+club : `rugby_box/lib/core/data/espn/espn_team_names.dart`.
 
 ## Réglages cachés
 
