@@ -84,4 +84,27 @@ void main() {
 
     expect(visible(), isFalse);
   });
+
+  test('un état déjà connu au démarrage compte aussi', () async {
+    final ready = ProviderContainer.test(
+      overrides: [
+        wifiStateProvider.overrideWithValue(const AsyncData(WifiState.hotspot)),
+        wifiSetupGraceProvider.overrideWithValue(
+          const Duration(milliseconds: 20),
+        ),
+      ],
+    );
+    ready.listen(wifiSetupVisibleProvider, (_, _) {});
+    await wait(60);
+
+    expect(ready.read(wifiSetupVisibleProvider), isTrue);
+  });
+
+  test('le délai s’arrête avec l’app', () async {
+    await emit(WifiState.hotspot);
+    container.dispose();
+
+    // Sans annulation, le minuteur toucherait un notifier détruit.
+    await wait(100);
+  });
 }

@@ -20,21 +20,27 @@ final wifiSetupVisibleProvider = NotifierProvider<WifiSetupNotifier, bool>(
 );
 
 class WifiSetupNotifier extends Notifier<bool> {
+  /// Le délai en cours, ou écoulé (page montrée) : remis à `null` seulement
+  /// quand le réseau revient.
   Timer? _timer;
 
   @override
   bool build() {
     ref.onDispose(() => _timer?.cancel());
-    ref.listen(wifiStateProvider, (_, next) {
-      final wifi = next.value ?? WifiState.unknown;
-      if (!wifi.needsSetup) {
-        _timer?.cancel();
-        _timer = null;
-        state = false;
-      } else if (!state && _timer == null) {
-        _timer = Timer(ref.read(wifiSetupGraceProvider), () => state = true);
-      }
-    }, fireImmediately: true);
+    ref.listen(wifiStateProvider, (_, next) => _apply(next.value));
+    // L'état déjà connu compte aussi. Pas de `fireImmediately` : l'écouteur
+    // lirait `state` avant que build l'ait rendu.
+    _apply(ref.read(wifiStateProvider).value, building: true);
     return false;
+  }
+
+  void _apply(WifiState? wifi, {bool building = false}) {
+    if (!(wifi ?? WifiState.unknown).needsSetup) {
+      _timer?.cancel();
+      _timer = null;
+      if (!building) state = false;
+    } else {
+      _timer ??= Timer(ref.read(wifiSetupGraceProvider), () => state = true);
+    }
   }
 }

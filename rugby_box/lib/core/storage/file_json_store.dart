@@ -46,12 +46,8 @@ class const FileJsonStore(final Directory directory) implements JsonStore {
     final next = previous
         .then<void>((_) {}, onError: (Object _) {})
         .then((_) => _writeNow(name, json));
+    // Jamais vidée : une entrée par document (une dizaine en tout).
     _pendingWrites[path] = next;
-    next.whenComplete(() {
-      if (identical(_pendingWrites[path], next)) {
-        _pendingWrites.remove(path);
-      }
-    }).ignore();
     return next;
   }
 
