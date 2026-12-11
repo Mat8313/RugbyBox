@@ -10,6 +10,13 @@ After=systemd-user-sessions.service
 # L'app prend l'écran : pas d'invite de connexion sur la console.
 Conflicts=getty@tty1.service
 After=getty@tty1.service
+# Ne jamais abandonner : une box offerte n'a personne pour la relancer.
+# Une limite (« 5 échecs en 2 min ») bloquerait aussi le `systemctl
+# restart` de l'updater pendant le retour en arrière, et la box resterait
+# noire. Une version qui plante, c'est l'updater qui la retire (pas de
+# signal de vie en 90 s). Cette clé va dans [Unit] : dans [Service],
+# systemd l'ignore (vu dans le journal le 11/12).
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -25,10 +32,6 @@ StateDirectory=rugbybox
 ExecStart=/opt/rugbybox/current/run.sh
 Restart=always
 RestartSec=5
-# Pas de boucle infinie si une version plante au démarrage : 5 échecs en
-# 2 minutes et systemd arrête d'essayer (visible dans journalctl).
-StartLimitIntervalSec=120
-StartLimitBurst=5
 
 [Install]
 WantedBy=multi-user.target
