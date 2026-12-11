@@ -41,6 +41,10 @@ jobs:
         working-directory: rugby_box
         # « flutter pub global run » est refusé (l'outil a besoin du SDK
         # Flutter) : on lance l'exécutable installé, comme sous Windows.
+        # Le jeton : l'outil télécharge ses binaires par l'API GitHub, dont
+        # la limite sans jeton est vite atteinte sur les serveurs partagés.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           flutter pub global activate flutterpi_tool 0.13.0
           export PATH="${PUB_CACHE:-$HOME/.pub-cache}/bin:$PATH"
