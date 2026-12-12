@@ -122,6 +122,28 @@ void main() {
       expect(firstTry.participants!.single.athlete?.displayName, 'Timeo Frier');
     });
 
+    test('lit la forme et les face-à-face', () {
+      final summary = load('summary_leicester_clermont_2026-12-12.json');
+
+      final form = summary.lastFiveGames!;
+      expect(form.map((t) => t.team?.id), ['25903', '25917']);
+      final last = form.first.events!.first;
+      expect(last.gameDate, '2026-12-05T15:05Z');
+      expect(last.homeTeamId, '25901');
+      expect(last.awayTeamId, '25903');
+      expect(last.homeTeamScore, '28');
+      expect(last.awayTeamScore, '32');
+      expect(last.opponent?.displayName, 'Harlequins');
+      expect(
+        last.links!.first.href,
+        'https://www.espn.com/rugby/match/_/gameId/604641/league/267979',
+      );
+
+      final headToHead = summary.headToHeadGames!.single;
+      expect(headToHead.team?.id, '25903');
+      expect(headToHead.events, hasLength(5));
+    });
+
     test('sans feuille de match : liste absente, pas d’erreur', () {
       expect(EspnSummaryDto.fromJson({}).rosters, isNull);
     });

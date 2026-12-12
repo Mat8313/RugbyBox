@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/domain/match.dart';
 import '../../../core/domain/team.dart';
+import '../../../core/time/paris_time.dart';
 import '../../../core/ui/app_colors.dart';
 import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/centered_message.dart';
@@ -13,6 +14,7 @@ import '../../favorite/presentation/favorite_providers.dart';
 import '../../fixtures/presentation/matches_notifier.dart';
 import '../domain/lineup.dart';
 import '../domain/match_event.dart';
+import '../domain/match_form.dart';
 import 'match_providers.dart';
 
 /// Ouvre la page de [match] par-dessus l'écran courant.
@@ -38,7 +40,7 @@ class MatchPage extends ConsumerStatefulWidget {
 
 class _MatchPageState extends ConsumerState<MatchPage> {
   /// `null` tant que personne n'a touché aux onglets.
-  bool? _timeline;
+  _MatchTab? _tab;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +57,9 @@ class _MatchPageState extends ConsumerState<MatchPage> {
       competitionId: match.competition.id,
       matchId: match.id,
     );
-    final timeline = _timeline ?? current.status.hasScore;
+    final tab =
+        _tab ??
+        (current.status.hasScore ? _MatchTab.timeline : _MatchTab.lineup);
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -69,25 +73,24 @@ class _MatchPageState extends ConsumerState<MatchPage> {
               const SizedBox(height: 6),
               Row(
                 children: [
-                  for (final (isTimeline, key, label) in [
-                    (false, 'tab-lineup', 'Composition'),
-                    (true, 'tab-timeline', 'Fil du match'),
-                  ])
+                  for (final choice in _MatchTab.values)
                     Expanded(
                       child: _Tab(
-                        key: ValueKey(key),
-                        label: label,
-                        selected: isTimeline == timeline,
-                        onTap: () => setState(() => _timeline = isTimeline),
+                        key: ValueKey('tab-${choice.name}'),
+                        label: choice.label,
+                        selected: choice == tab,
+                        onTap: () => setState(() => _tab = choice),
                       ),
                     ),
                 ],
               ),
               const SizedBox(height: 8),
               Expanded(
-                child: timeline
-                    ? _TimelineTab(current, matchRef)
-                    : _LineupTab(current, matchRef),
+                child: switch (tab) {
+                  _MatchTab.lineup => _LineupTab(current, matchRef),
+                  _MatchTab.form => _FormTab(current, matchRef),
+                  _MatchTab.timeline => _TimelineTab(current, matchRef),
+                },
               ),
             ],
           ),
@@ -95,6 +98,17 @@ class _MatchPageState extends ConsumerState<MatchPage> {
       ),
     );
   }
+}
+
+/// Les onglets de la page, dans l'ordre affiché.
+enum _MatchTab {
+  lineup('Composition'),
+  form('Forme'),
+  timeline('Fil du match');
+
+  const _MatchTab(this.label);
+
+  final String label;
 }
 
 /// Un onglet : un trait sous le texte quand il est ouvert.
@@ -211,6 +225,343 @@ class _Spinner extends StatelessWidget {
   Widget build(BuildContext context) => Center(
     child: CircularProgressIndicator(color: BoxPalette.of(context).muted),
   );
+}
+
+/// L'onglet Forme : la forme de chaque équipe, puis leurs face-à-face.
+/// Trois colonnes en paysage ; empilés, avec défilement, en portrait.
+class _FormTab extends ConsumerWidget {
+  const _FormTab(this.match, this.matchRef);
+
+  final Match match;
+  final MatchRef matchRef;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return switch (ref.watch(matchFormProvider(matchRef))) {
+      AsyncValue(hasValue: true, :final value?) when value.isEmpty =>
+        const CenteredMessage('Pas de forme disponible pour ce match.'),
+      AsyncValue(hasValue: true, :final value?) => LayoutBuilder(
+        builder: (context, constraints) {
+          final sections = [
+            _FormSection(team: match.homeTeam, games: value.home),
+            _FormSection(team: match.awayTeam, games: value.away),
+            _HeadToHeadSection(match: match, games: value.headToHead),
+          ];
+          if (constraints.maxWidth > constraints.maxHeight) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (i, section) in sections.indexed) ...[
+                  if (i > 0) const SizedBox(width: 14),
+                  Expanded(child: section),
+                ],
+              ],
+            );
+          }
+          return ListView(
+            children: [
+              for (final (i, section) in sections.indexed) ...[
+                if (i > 0) const SizedBox(height: 16),
+                section,
+              ],
+            ],
+          );
+        },
+      ),
+      AsyncValue(:final error?) => _ErrorMessage(error, 'Forme'),
+      _ => const _Spinner(),
+    };
+  }
+}
+
+/// Le titre d'un bloc de la forme : petites capitales grises.
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text, {this.trailing});
+
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 30,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: BoxPalette.of(context).muted,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// La forme d'une équipe : ses derniers matchs, du plus récent au plus
+/// ancien.
+class _FormSection extends StatelessWidget {
+  const _FormSection({required this.team, required this.games});
+
+  final Team team;
+  final List<PastGame> games;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionTitle(
+          'Forme · ${team.shortName}',
+          trailing: ClubBadge(team, size: 22),
+        ),
+        if (games.isEmpty)
+          const _EmptyLine('Pas de match récent')
+        else
+          for (final game in games) FormGameRow(game: game),
+      ],
+    );
+  }
+}
+
+/// Une ligne grise à la place d'une liste vide.
+class _EmptyLine extends StatelessWidget {
+  const _EmptyLine(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    child: Text(
+      text,
+      style: TextStyle(color: BoxPalette.of(context).muted, fontSize: 14),
+    ),
+  );
+}
+
+/// V, N ou D dans un carré vert, gris ou rouge.
+class ResultChip extends StatelessWidget {
+  const ResultChip(this.result, {super.key});
+
+  final GameResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    final (letter, color) = switch (result) {
+      GameResult.win => ('V', const Color(0xFF2E9E5B)),
+      GameResult.draw => ('N', const Color(0xFF7A7F87)),
+      GameResult.loss => ('D', const Color(0xFFC8372D)),
+    };
+    return Container(
+      width: 24,
+      height: 24,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(
+        letter,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 13,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
+/// Un match de la forme : le résultat, l'adversaire (« à » s'il recevait),
+/// la compétition et la date, puis le score (l'équipe d'abord).
+class FormGameRow extends StatelessWidget {
+  const FormGameRow({super.key, required this.game});
+
+  final PastGame game;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    final detail = [?game.competition, shortDateLabel(game.kickoffUtc)];
+
+    return Container(
+      height: 46,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: palette.tile)),
+      ),
+      child: Row(
+        children: [
+          ResultChip(game.result),
+          const SizedBox(width: 8),
+          ClubBadge(game.opponent, size: 20),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${game.atHome ? '' : 'à '}${game.opponent.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: palette.foreground,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  detail.join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: palette.muted, fontSize: 10),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '${game.score} – ${game.opponentScore}',
+            style: TextStyle(
+              color: palette.foreground,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              fontFeatures: tabularFigures,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Les face-à-face : le bilan (victoires de chacun), puis chaque rencontre.
+class _HeadToHeadSection extends StatelessWidget {
+  const _HeadToHeadSection({required this.match, required this.games});
+
+  final Match match;
+  final List<PastGame> games;
+
+  @override
+  Widget build(BuildContext context) {
+    final homeWins = games.where((g) => g.result == GameResult.win).length;
+    final awayWins = games.where((g) => g.result == GameResult.loss).length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionTitle(
+          'Face-à-face',
+          trailing: games.isEmpty
+              ? null
+              : Row(
+                  children: [
+                    ClubBadge(match.homeTeam, size: 20),
+                    const SizedBox(width: 6),
+                    Text(
+                      '$homeWins – $awayWins',
+                      style: TextStyle(
+                        color: BoxPalette.of(context).foreground,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: tabularFigures,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    ClubBadge(match.awayTeam, size: 20),
+                  ],
+                ),
+        ),
+        if (games.isEmpty)
+          const _EmptyLine('Première rencontre')
+        else
+          for (final game in games) HeadToHeadRow(game: game, match: match),
+      ],
+    );
+  }
+}
+
+/// Une rencontre passée : l'année, l'équipe qui recevait à gauche, le score
+/// (en gras pour le vainqueur), la compétition dessous.
+class HeadToHeadRow extends StatelessWidget {
+  const HeadToHeadRow({super.key, required this.game, required this.match});
+
+  /// Vue par l'équipe qui reçoit aujourd'hui.
+  final PastGame game;
+  final Match match;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    // Qui recevait ce jour-là, et ses points.
+    final (host, hostScore, visitor, visitorScore) = game.atHome
+        ? (match.homeTeam, game.score, match.awayTeam, game.opponentScore)
+        : (match.awayTeam, game.opponentScore, match.homeTeam, game.score);
+    TextStyle score(bool winner) => TextStyle(
+      color: palette.foreground,
+      fontSize: 14,
+      fontWeight: winner ? FontWeight.w800 : FontWeight.w400,
+      fontFeatures: tabularFigures,
+    );
+    final competition = game.competition;
+
+    return Container(
+      height: 46,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: palette.tile)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 42,
+            child: Text(
+              '${parisTime(game.kickoffUtc).year}',
+              style: TextStyle(color: palette.muted, fontSize: 12),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ClubBadge(host, size: 20),
+                    const SizedBox(width: 8),
+                    Text('$hostScore', style: score(hostScore > visitorScore)),
+                    Text(' – ', style: score(false)),
+                    Text(
+                      '$visitorScore',
+                      style: score(visitorScore > hostScore),
+                    ),
+                    const SizedBox(width: 8),
+                    ClubBadge(visitor, size: 20),
+                  ],
+                ),
+                if (competition != null)
+                  Text(
+                    competition,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: palette.muted, fontSize: 10),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Le nom d'un événement, en français.

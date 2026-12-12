@@ -5,6 +5,42 @@ void main() {
   // Jeudi 10/12/2026, 20 h à Paris (19 h UTC, heure d'hiver).
   final nowUtc = DateTime.utc(2026, 12, 10, 19);
 
+  group('shortDateLabel', () {
+    test('numéro et mois abrégé, à Paris', () {
+      expect(shortDateLabel(DateTime.utc(2026, 12, 6, 20, 5)), '6 déc.');
+      expect(shortDateLabel(DateTime.utc(2026, 5, 3, 12)), '3 mai');
+      expect(shortDateLabel(DateTime.utc(2026, 6, 1)), '1 juin');
+      expect(shortDateLabel(DateTime.utc(2026, 7, 1)), '1 juil.');
+    });
+
+    test('tard le soir à Londres, déjà le lendemain à Paris', () {
+      expect(shortDateLabel(DateTime.utc(2026, 1, 31, 23, 30)), '1 févr.');
+    });
+
+    test('tous les mois', () {
+      expect(
+        [
+          for (var month = 1; month <= 12; month++)
+            shortDateLabel(DateTime.utc(2026, month, 15, 12)),
+        ],
+        [
+          '15 janv.',
+          '15 févr.',
+          '15 mars',
+          '15 avr.',
+          '15 mai',
+          '15 juin',
+          '15 juil.',
+          '15 août',
+          '15 sept.',
+          '15 oct.',
+          '15 nov.',
+          '15 déc.',
+        ],
+      );
+    });
+  });
+
   group('shortDayLabel', () {
     test('jour abrégé et numéro, à Paris', () {
       // Samedi 12/12 à 16 h 35 à Paris.

@@ -47,6 +47,27 @@ const _months = [
   'décembre',
 ];
 
+const _shortMonths = [
+  'janv.',
+  'févr.',
+  'mars',
+  'avr.',
+  'mai',
+  'juin',
+  'juil.',
+  'août',
+  'sept.',
+  'oct.',
+  'nov.',
+  'déc.',
+];
+
+/// « 6 déc. » : le jour à Paris, avec le mois abrégé.
+String shortDateLabel(DateTime utc) {
+  final day = parisTime(utc);
+  return '${day.day} ${_shortMonths[day.month - 1]}';
+}
+
 /// Le jour du coup d'envoi [kickoffUtc] à Paris, en court : « sam. 12 ».
 ///
 /// Fait à la main : le paquet `intl` pèserait plus lourd que ces trois

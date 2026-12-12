@@ -117,6 +117,8 @@ void main() {
       final timeline = container.read(matchTimelineProvider(match)).value!;
       final lineup = container.read(matchLineupProvider(match)).value;
       expect(timeline.first.kind, MatchEventKind.tryScored);
+      final form = container.read(matchFormProvider(match)).value!;
+      expect(form.home, hasLength(5));
       expect(lineup, isNotNull);
       expect(source.calls, hasLength(1));
     });
@@ -137,6 +139,7 @@ void main() {
               widgetRef = ref;
               ref.watch(matchLineupProvider(match));
               ref.watch(matchTimelineProvider(match));
+              ref.watch(matchFormProvider(match));
               return const SizedBox();
             },
           ),
@@ -152,6 +155,7 @@ void main() {
         widgetRef.read(matchTimelineProvider(match)).error,
         isA<Exception>(),
       );
+      expect(widgetRef.read(matchFormProvider(match)).error, isA<Exception>());
     });
   });
 

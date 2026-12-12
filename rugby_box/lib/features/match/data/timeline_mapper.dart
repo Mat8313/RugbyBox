@@ -1,5 +1,6 @@
 import '../../../core/data/espn/espn_dtos.dart';
 import '../domain/match_event.dart';
+import 'summary_teams.dart';
 
 /// Les types d'événements d'ESPN (`details[].type.text`) qu'on garde.
 const _kinds = {
@@ -19,16 +20,9 @@ const _kinds = {
 /// placer.
 List<MatchEvent> mapEspnTimeline(EspnSummaryDto summary) {
   final competition = summary.header?.competitions?.firstOrNull;
-  final homeId = competition?.competitors
-      ?.where((c) => c.homeAway == 'home')
-      .firstOrNull
-      ?.team
-      ?.id;
-  final awayId = competition?.competitors
-      ?.where((c) => c.homeAway == 'away')
-      .firstOrNull
-      ?.team
-      ?.id;
+  final teams = espnSummaryTeams(summary);
+  final homeId = teams.home?.id;
+  final awayId = teams.away?.id;
 
   MatchEvent? event(EspnDetailDto detail) {
     final kind = _kinds[detail.type?.text?.trim().toLowerCase()];

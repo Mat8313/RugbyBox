@@ -157,6 +157,13 @@ class const EspnStatDto({
 class const EspnSummaryDto({
   required final List<EspnRosterDto>? rosters,
   required final EspnSummaryHeaderDto? header,
+
+  /// Les cinq derniers matchs de chaque équipe, toutes compétitions.
+  required final List<EspnTeamGamesDto>? lastFiveGames,
+
+  /// Les dernières rencontres entre les deux équipes, vues par l'une
+  /// d'elles (`team`).
+  required final List<EspnTeamGamesDto>? headToHeadGames,
 }) {
   factory EspnSummaryDto.fromJson(Map<String, dynamic> json) =>
       _$EspnSummaryDtoFromJson(json);
@@ -259,4 +266,41 @@ class const EspnClockDto({required final String? displayValue}) {
 class const EspnParticipantDto({required final EspnAthleteDto? athlete}) {
   factory EspnParticipantDto.fromJson(Map<String, dynamic> json) =>
       _$EspnParticipantDtoFromJson(json);
+}
+
+/// Des matchs passés vus par une équipe (`lastFiveGames[]`,
+/// `headToHeadGames[]`).
+@JsonSerializable(createToJson: false)
+class const EspnTeamGamesDto({
+  required final EspnTeamDto? team,
+  required final List<EspnPastGameDto>? events,
+}) {
+  factory EspnTeamGamesDto.fromJson(Map<String, dynamic> json) =>
+      _$EspnTeamGamesDtoFromJson(json);
+}
+
+/// Un match passé (`lastFiveGames[].events[]`). Les scores sont des
+/// textes (`'28'`).
+@JsonSerializable(createToJson: false)
+class const EspnPastGameDto({
+  required final String? gameDate,
+  required final String? homeTeamId,
+  required final String? awayTeamId,
+  required final String? homeTeamScore,
+  required final String? awayTeamScore,
+  required final EspnTeamDto? opponent,
+
+  /// Les liens vers ESPN : leur adresse porte l'id de la compétition
+  /// (`…/league/267979`).
+  required final List<EspnLinkDto>? links,
+}) {
+  factory EspnPastGameDto.fromJson(Map<String, dynamic> json) =>
+      _$EspnPastGameDtoFromJson(json);
+}
+
+/// Un lien vers le site d'ESPN.
+@JsonSerializable(createToJson: false)
+class const EspnLinkDto({required final String? href}) {
+  factory EspnLinkDto.fromJson(Map<String, dynamic> json) =>
+      _$EspnLinkDtoFromJson(json);
 }

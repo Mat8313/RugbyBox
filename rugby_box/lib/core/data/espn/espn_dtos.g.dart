@@ -143,6 +143,12 @@ EspnSummaryDto _$EspnSummaryDtoFromJson(Map<String, dynamic> json) =>
           : EspnSummaryHeaderDto.fromJson(
               json['header'] as Map<String, dynamic>,
             ),
+      lastFiveGames: (json['lastFiveGames'] as List<dynamic>?)
+          ?.map((e) => EspnTeamGamesDto.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      headToHeadGames: (json['headToHeadGames'] as List<dynamic>?)
+          ?.map((e) => EspnTeamGamesDto.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
 
 EspnRosterDto _$EspnRosterDtoFromJson(Map<String, dynamic> json) =>
@@ -225,3 +231,31 @@ EspnParticipantDto _$EspnParticipantDtoFromJson(Map<String, dynamic> json) =>
           ? null
           : EspnAthleteDto.fromJson(json['athlete'] as Map<String, dynamic>),
     );
+
+EspnTeamGamesDto _$EspnTeamGamesDtoFromJson(Map<String, dynamic> json) =>
+    EspnTeamGamesDto(
+      team: json['team'] == null
+          ? null
+          : EspnTeamDto.fromJson(json['team'] as Map<String, dynamic>),
+      events: (json['events'] as List<dynamic>?)
+          ?.map((e) => EspnPastGameDto.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+
+EspnPastGameDto _$EspnPastGameDtoFromJson(Map<String, dynamic> json) =>
+    EspnPastGameDto(
+      gameDate: json['gameDate'] as String?,
+      homeTeamId: json['homeTeamId'] as String?,
+      awayTeamId: json['awayTeamId'] as String?,
+      homeTeamScore: json['homeTeamScore'] as String?,
+      awayTeamScore: json['awayTeamScore'] as String?,
+      opponent: json['opponent'] == null
+          ? null
+          : EspnTeamDto.fromJson(json['opponent'] as Map<String, dynamic>),
+      links: (json['links'] as List<dynamic>?)
+          ?.map((e) => EspnLinkDto.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+
+EspnLinkDto _$EspnLinkDtoFromJson(Map<String, dynamic> json) =>
+    EspnLinkDto(href: json['href'] as String?);

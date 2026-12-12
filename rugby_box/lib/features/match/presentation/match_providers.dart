@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/data/data_providers.dart';
 import '../../../core/data/espn/espn_dtos.dart';
 import '../../fixtures/presentation/matches_notifier.dart';
+import '../data/form_mapper.dart';
 import '../data/lineup_mapper.dart';
 import '../data/timeline_mapper.dart';
 import '../domain/lineup.dart';
 import '../domain/match_event.dart';
+import '../domain/match_form.dart';
 
 /// Désigne un match pour ESPN : sa compétition (la ligue) et son id.
 ///
@@ -26,7 +28,8 @@ Duration? summaryRefreshDelay(EspnSummaryDto summary) =>
       _ => null,
     };
 
-/// Le résumé ESPN du match : un seul appel nourrit la compo et le fil.
+/// Le résumé ESPN du match : un seul appel nourrit la compo, le fil et la
+/// forme.
 ///
 /// Demandé à l'ouverture de la page du match, oublié à sa fermeture
 /// (`autoDispose`), redemandé selon [summaryRefreshDelay] tant que la page
@@ -56,6 +59,13 @@ final matchTimelineProvider = Provider.autoDispose
     .family<AsyncValue<List<MatchEvent>>, MatchRef>(
       (ref, match) =>
           _fromSummary(ref.watch(matchSummaryProvider(match)), mapEspnTimeline),
+    );
+
+/// La forme des deux équipes et leurs face-à-face.
+final matchFormProvider = Provider.autoDispose
+    .family<AsyncValue<MatchForm>, MatchRef>(
+      (ref, match) =>
+          _fromSummary(ref.watch(matchSummaryProvider(match)), mapEspnForm),
     );
 
 /// Traduit le résumé avec [map], sans perdre l'erreur.

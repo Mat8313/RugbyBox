@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rugby_box/core/data/competitions.dart';
@@ -74,6 +75,19 @@ final _leicester = Match(
   awayScore: 14,
 );
 
+/// Charge Inter, la police de l'app, pour les tests de mise en page.
+Future<void> _loadInter() async {
+  final loader = FontLoader('Inter');
+  for (final file in Directory('assets/fonts/inter').listSync()) {
+    if (file.path.endsWith('.ttf')) {
+      loader.addFont(
+        Future.value(ByteData.sublistView(File(file.path).readAsBytesSync())),
+      );
+    }
+  }
+  await loader.load();
+}
+
 Future<void> _pump(
   WidgetTester tester,
   EspnSummarySource source, {
@@ -82,6 +96,9 @@ Future<void> _pump(
   Match? opened,
   // Une roue tourne sans fin : `pumpAndSettle` attendrait pour rien.
   bool settle = true,
+  // `'Inter'` (chargée par [_loadInter]) pour mesurer comme sur la box ;
+  // sinon Ahem, la police des tests, bien plus large.
+  String? fontFamily,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -94,7 +111,10 @@ Future<void> _pump(
         clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 12, 17)),
       ],
       child: MaterialApp(
-        theme: ThemeData(extensions: const [BoxPalette.night]),
+        theme: ThemeData(
+          fontFamily: fontFamily,
+          extensions: const [BoxPalette.night],
+        ),
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () => openMatch(context, opened ?? _match),
@@ -290,6 +310,88 @@ void main() {
         await pumpLeicester(tester);
 
         expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('forme', () {
+    Future<void> openForm(
+      WidgetTester tester, {
+      EspnSummaryDto? summary,
+      Match? match,
+      Size size = const Size(853, 480),
+      String? fontFamily,
+    }) async {
+      await _pump(
+        tester,
+        _Source.of(summary ?? _fixture()),
+        opened: match,
+        today: [match ?? _match],
+        size: size,
+        fontFamily: fontFamily,
+      );
+      await tester.tap(find.byKey(const ValueKey('tab-form')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('les cinq derniers matchs de chaque équipe', (tester) async {
+      await openForm(tester);
+
+      expect(find.byType(FormGameRow), findsNWidgets(10));
+      // Toulon a battu Bordeaux-Bègles 20-6 le 6 décembre.
+      final first = tester.widget<FormGameRow>(find.byType(FormGameRow).first);
+      expect(first.game.score, 20);
+      expect(first.game.opponentScore, 6);
+      expect(find.textContaining('6 déc.'), findsWidgets);
+    });
+
+    testWidgets('jamais affrontés : le dit', (tester) async {
+      await openForm(tester);
+
+      expect(find.text('Première rencontre'), findsOneWidget);
+    });
+
+    testWidgets('les face-à-face et leur bilan', (tester) async {
+      await openForm(
+        tester,
+        summary: _fixture('summary_leicester_clermont_2026-12-12.json'),
+        match: _leicester,
+      );
+
+      expect(find.byType(HeadToHeadRow), findsNWidgets(5));
+      // Leicester en a gagné 4, Clermont 1.
+      expect(find.text('4 – 1'), findsOneWidget);
+      expect(find.text('2023'), findsOneWidget);
+    });
+
+    testWidgets('ESPN ne donne rien : un message', (tester) async {
+      await openForm(tester, summary: EspnSummaryDto.fromJson({}));
+
+      expect(
+        find.text('Pas de forme disponible pour ce match.'),
+        findsOneWidget,
+      );
+    });
+
+    for (final (name, size) in [
+      ('paysage', const Size(853, 480)),
+      ('portrait', const Size(480, 853)),
+    ]) {
+      testWidgets('la forme tient dans l’écran en $name', (tester) async {
+        await tester.runAsync(_loadInter);
+        await openForm(
+          tester,
+          summary: _fixture('summary_leicester_clermont_2026-12-12.json'),
+          match: _leicester,
+          size: size,
+          fontFamily: 'Inter',
+        );
+
+        expect(tester.takeException(), isNull);
+        final cut = tester
+            .renderObjectList<RenderParagraph>(find.byType(RichText))
+            .where((p) => p.didExceedMaxLines);
+        expect(cut.map((p) => p.text.toPlainText()), isEmpty);
       });
     }
   });
