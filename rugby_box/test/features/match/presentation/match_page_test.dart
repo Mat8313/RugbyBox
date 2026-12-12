@@ -12,11 +12,14 @@ import 'package:rugby_box/core/data/data_providers.dart';
 import 'package:rugby_box/core/data/espn/espn_data_source.dart';
 import 'package:rugby_box/core/data/espn/espn_dtos.dart';
 import 'package:rugby_box/core/domain/match.dart';
+import 'package:rugby_box/core/domain/standing_row.dart';
 import 'package:rugby_box/core/domain/team.dart';
 import 'package:rugby_box/core/time/clock_sync.dart';
 import 'package:rugby_box/core/ui/box_palette.dart';
 import 'package:rugby_box/features/fixtures/presentation/matches_notifier.dart';
 import 'package:rugby_box/features/match/presentation/match_page.dart';
+import 'package:rugby_box/features/standings/presentation/standings_notifier.dart';
+import 'package:rugby_box/features/team/presentation/team_page.dart';
 
 final _match = Match(
   id: '604322',
@@ -99,6 +102,7 @@ Future<void> _pump(
   // `'Inter'` (chargée par [_loadInter]) pour mesurer comme sur la box ;
   // sinon Ahem, la police des tests, bien plus large.
   String? fontFamily,
+  List<Object> overrides = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -109,6 +113,7 @@ Future<void> _pump(
         espnSummarySourceProvider.overrideWithValue(source),
         matchesProvider.overrideWith(() => _FixedMatches(today ?? [_match])),
         clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 12, 17)),
+        ...overrides.cast(),
       ],
       child: MaterialApp(
         theme: ThemeData(
@@ -133,7 +138,34 @@ Future<void> _pump(
   }
 }
 
+class _NoStandings extends StandingsNotifier {
+  _NoStandings(super.competition);
+
+  @override
+  Future<List<StandingRow>> build() async => const [];
+}
+
 void main() {
+  testWidgets('un appui sur une équipe de l’affiche ouvre sa fiche', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _Source.of(_fixture()),
+      overrides: [
+        standingsProvider(_match.competition)
+            .overrideWith(() => _NoStandings(_match.competition)),
+      ],
+    );
+
+    await tester.tap(find.byKey(ValueKey('header-team-${_match.awayTeam.id}')));
+    await tester.pumpAndSettle();
+
+    final page = tester.widget<TeamPage>(find.byType(TeamPage));
+    expect(page.team, _match.awayTeam);
+    expect(page.competition, _match.competition);
+  });
+
   testWidgets('montre une équipe en grand, l’autre d’un appui', (tester) async {
     await _pump(tester, _Source.of(_fixture()));
 

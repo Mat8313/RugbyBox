@@ -130,4 +130,64 @@ void main() {
       expect(standingGroups(const [], 'fav'), isEmpty);
     });
   });
+
+  group('standingNeighbors', () {
+    List<StandingRow> table(int size, {String? group}) => [
+      for (var rank = 1; rank <= size; rank++)
+        _row('t$rank', group: group, rank: rank),
+    ];
+
+    List<String> ids(List<StandingRow> rows) => [
+      for (final row in rows) row.team.id,
+    ];
+
+    test('deux au-dessus, deux en dessous', () {
+      expect(ids(standingNeighbors(table(14), 't7')), [
+        't5',
+        't6',
+        't7',
+        't8',
+        't9',
+      ]);
+    });
+
+    test('en tête ou en bas : toujours cinq lignes', () {
+      expect(ids(standingNeighbors(table(14), 't1')), [
+        't1',
+        't2',
+        't3',
+        't4',
+        't5',
+      ]);
+      expect(ids(standingNeighbors(table(14), 't14')), [
+        't10',
+        't11',
+        't12',
+        't13',
+        't14',
+      ]);
+      expect(ids(standingNeighbors(table(14), 't2')).first, 't1');
+    });
+
+    test('dans sa poule seulement', () {
+      final rows = [
+        ...table(3, group: 'Poule 1'),
+        for (final row in table(6, group: 'Poule 2'))
+          row.copyWith(team: row.team.copyWith(id: 'p2-${row.team.id}')),
+      ];
+
+      expect(ids(standingNeighbors(rows, 't2')), ['t1', 't2', 't3']);
+      expect(ids(standingNeighbors(rows, 'p2-t6')), [
+        'p2-t2',
+        'p2-t3',
+        'p2-t4',
+        'p2-t5',
+        'p2-t6',
+      ]);
+    });
+
+    test('une équipe absente : rien', () {
+      expect(standingNeighbors(table(14), 'inconnue'), isEmpty);
+    });
+  });
 }

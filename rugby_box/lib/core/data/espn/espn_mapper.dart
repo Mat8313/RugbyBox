@@ -307,6 +307,9 @@ class const EspnStandingsMapper({
       pointsAgainst: stat('pointsAgainst'),
       tryBonus: stat('bonusPointsTry'),
       losingBonus: stat('bonusPointsLosing'),
+      // Facultatifs : une ligne sans essais reste utile.
+      triesFor: findEspnStat(entry.stats, 'triesFor'),
+      triesAgainst: findEspnStat(entry.stats, 'triesAgainst'),
       points: stat('points'),
     );
   }

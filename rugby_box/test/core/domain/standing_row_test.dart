@@ -85,4 +85,20 @@ void main() {
       expect(row.points, 70);
     });
   });
+
+  group('moyennes par match', () {
+    test('points marqués et encaissés par match', () {
+      final row = buildRow(won: 6, lost: 5, pointsFor: 273, pointsAgainst: 243);
+
+      expect(row.averagePointsFor, closeTo(24.8, 0.05));
+      expect(row.averagePointsAgainst, closeTo(22.1, 0.05));
+    });
+
+    test('sans match joué : pas de moyenne', () {
+      final row = buildRow();
+
+      expect(row.averagePointsFor, isNull);
+      expect(row.averagePointsAgainst, isNull);
+    });
+  });
 }

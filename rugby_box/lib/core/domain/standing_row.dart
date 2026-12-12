@@ -32,6 +32,10 @@ class const StandingRow({
   /// Bonus défensifs cumulés : 1 point par match perdu de 5 points ou moins.
   required final int losingBonus,
 
+  /// Essais marqués et encaissés, `null` quand la source ne les donne pas.
+  final int? triesFor,
+  final int? triesAgainst,
+
   /// Total au classement, tel que la source le donne (peut inclure une
   /// pénalité administrative : ne jamais le recalculer).
   required final int points,
@@ -40,4 +44,11 @@ class const StandingRow({
 
   /// Positive pour une équipe qui marque plus qu'elle n'encaisse.
   int get pointsDifference => pointsFor - pointsAgainst;
+
+  /// Points marqués par match, `null` avant le premier match.
+  double? get averagePointsFor => played == 0 ? null : pointsFor / played;
+
+  /// Points encaissés par match, `null` avant le premier match.
+  double? get averagePointsAgainst =>
+      played == 0 ? null : pointsAgainst / played;
 }

@@ -733,6 +733,35 @@ void main() {
       expect(row.points, 10);
     });
 
+    test('Lit les essais marqués et encaissés quand ESPN les donne', () {
+      final result = mapper.mapStandings(
+        standingsOf([
+          EspnStandingEntryDto(
+            team: toulon,
+            stats: [
+              ...statsOf(),
+              const EspnStatDto(name: 'triesFor', value: 34),
+              const EspnStatDto(name: 'triesAgainst', value: 26),
+            ],
+          ),
+        ]),
+      );
+
+      final row = result.rows.single;
+      expect(row.triesFor, 34);
+      expect(row.triesAgainst, 26);
+    });
+
+    test('Sans essais chez ESPN : la ligne passe, essais inconnus', () {
+      final result = mapper.mapStandings(
+        standingsOf([EspnStandingEntryDto(team: toulon, stats: statsOf())]),
+      );
+
+      expect(result.rejections, isEmpty);
+      expect(result.rows.single.triesFor, isNull);
+      expect(result.rows.single.triesAgainst, isNull);
+    });
+
     test('Un classement à un seul groupe n’a pas de poule', () {
       // ESPN nomme aussi le groupe unique (« Top 14 ») : ce n'est pas une
       // poule.

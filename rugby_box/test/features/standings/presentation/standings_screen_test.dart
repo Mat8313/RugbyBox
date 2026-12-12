@@ -16,6 +16,7 @@ import 'package:rugby_box/features/standings/domain/live_standings.dart';
 import 'package:rugby_box/features/standings/presentation/live_standings_provider.dart';
 import 'package:rugby_box/features/standings/presentation/standings_notifier.dart';
 import 'package:rugby_box/features/standings/presentation/standings_screen.dart';
+import 'package:rugby_box/features/team/presentation/team_page.dart';
 
 import '../../../support/fixture_data_source.dart';
 import '../../../support/memory_data_source.dart';
@@ -324,6 +325,20 @@ void main() {
       expect(zoneOf(tester, 't8'), isNull);
       expect(zoneOf(tester, 't13'), AppColors.zoneRelegationPlayoff);
       expect(zoneOf(tester, 't14'), AppColors.zoneRelegation);
+    });
+
+    testWidgets('un appui sur une ligne ouvre la fiche du club', (
+      tester,
+    ) async {
+      final cup = competitionById('271937')!;
+      await pumpTable(tester, cup, _pools());
+
+      await tester.tap(find.byKey(const ValueKey('zone-25986')));
+      await tester.pumpAndSettle();
+
+      final page = tester.widget<TeamPage>(find.byType(TeamPage));
+      expect(page.team.id, '25986');
+      expect(page.competition, cup);
     });
 
     testWidgets('pas de zone dans une poule de coupe d’Europe', (tester) async {

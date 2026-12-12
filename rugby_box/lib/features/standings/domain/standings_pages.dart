@@ -51,3 +51,25 @@ List<List<StandingRow>> standingGroups(
       ],
   ];
 }
+
+/// La ligne de [teamId] et ses voisines dans sa poule : [radius] au-dessus
+/// et autant en dessous. En tête ou en bas, la fenêtre glisse pour garder
+/// le même nombre de lignes. Une équipe absente : rien.
+List<StandingRow> standingNeighbors(
+  List<StandingRow> rows,
+  String teamId, {
+  int radius = 2,
+}) {
+  final team = rows.where((row) => row.team.id == teamId).firstOrNull;
+  if (team == null) return const [];
+
+  final pool = [
+    for (final row in rows)
+      if (row.group == team.group) row,
+  ];
+  final index = pool.indexOf(team);
+  final size = 2 * radius + 1;
+  if (pool.length <= size) return pool;
+  final start = (index - radius).clamp(0, pool.length - size);
+  return pool.sublist(start, start + size);
+}

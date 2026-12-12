@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/domain/competition.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/domain/team.dart';
 import '../../../core/time/paris_time.dart';
@@ -10,8 +11,10 @@ import '../../../core/ui/centered_message.dart';
 import '../../../core/ui/club_badge.dart';
 import '../../../core/ui/club_colors.dart';
 import '../../../core/ui/match_labels.dart';
+import '../../../core/ui/page_parts.dart';
 import '../../favorite/presentation/favorite_providers.dart';
 import '../../fixtures/presentation/matches_notifier.dart';
+import '../../team/presentation/team_page.dart';
 import '../domain/lineup.dart';
 import '../domain/match_event.dart';
 import '../domain/match_form.dart';
@@ -75,7 +78,7 @@ class _MatchPageState extends ConsumerState<MatchPage> {
                 children: [
                   for (final choice in _MatchTab.values)
                     Expanded(
-                      child: _Tab(
+                      child: PageTab(
                         key: ValueKey('tab-${choice.name}'),
                         label: choice.label,
                         selected: choice == tab,
@@ -111,48 +114,6 @@ enum _MatchTab {
   final String label;
 }
 
-/// Un onglet : un trait sous le texte quand il est ouvert.
-class _Tab extends StatelessWidget {
-  const _Tab({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = BoxPalette.of(context);
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        height: 32,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: selected ? palette.foreground : palette.tile,
-              width: selected ? 2.5 : 1,
-            ),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? palette.foreground : palette.muted,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// L'onglet Composition. Même ordre que pour les matchs : la valeur, puis
 /// l'erreur (un réessai porte l'erreur dans un `AsyncLoading`).
 class _LineupTab extends ConsumerWidget {
@@ -169,8 +130,8 @@ class _LineupTab extends ConsumerWidget {
         'Composition pas encore annoncée.\n'
         'Elle paraît en général la veille du match.',
       ),
-      AsyncValue(:final error?) => _ErrorMessage(error, 'Composition'),
-      _ => const _Spinner(),
+      AsyncValue(:final error?) => UnavailableMessage(error, 'Composition'),
+      _ => const PageSpinner(),
     };
   }
 }
@@ -197,34 +158,10 @@ class _TimelineTab extends ConsumerWidget {
             TimelineRow(event: event, match: match),
         ],
       ),
-      AsyncValue(:final error?) => _ErrorMessage(error, 'Fil du match'),
-      _ => const _Spinner(),
+      AsyncValue(:final error?) => UnavailableMessage(error, 'Fil du match'),
+      _ => const PageSpinner(),
     };
   }
-}
-
-/// Panne prévue : « indisponible, nouvel essai » ; bug : message neutre.
-class _ErrorMessage extends StatelessWidget {
-  const _ErrorMessage(this.error, this.what);
-
-  final Object error;
-  final String what;
-
-  @override
-  Widget build(BuildContext context) => CenteredMessage(
-    error is Exception
-        ? '$what indisponible pour le moment.\nNouvel essai dans 1 minute.'
-        : 'Un problème est survenu.',
-  );
-}
-
-class _Spinner extends StatelessWidget {
-  const _Spinner();
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: CircularProgressIndicator(color: BoxPalette.of(context).muted),
-  );
 }
 
 /// L'onglet Forme : la forme de chaque équipe, puis leurs face-à-face.
@@ -268,42 +205,9 @@ class _FormTab extends ConsumerWidget {
           );
         },
       ),
-      AsyncValue(:final error?) => _ErrorMessage(error, 'Forme'),
-      _ => const _Spinner(),
+      AsyncValue(:final error?) => UnavailableMessage(error, 'Forme'),
+      _ => const PageSpinner(),
     };
-  }
-}
-
-/// Le titre d'un bloc de la forme : petites capitales grises.
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text, {this.trailing});
-
-  final String text;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 30,
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              text.toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: BoxPalette.of(context).muted,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-              ),
-            ),
-          ),
-          ?trailing,
-        ],
-      ),
-    );
   }
 }
 
@@ -320,33 +224,17 @@ class _FormSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionTitle(
+        SectionTitle(
           'Forme · ${team.shortName}',
           trailing: ClubBadge(team, size: 22),
         ),
         if (games.isEmpty)
-          const _EmptyLine('Pas de match récent')
+          const EmptyLine('Pas de match récent')
         else
           for (final game in games) FormGameRow(game: game),
       ],
     );
   }
-}
-
-/// Une ligne grise à la place d'une liste vide.
-class _EmptyLine extends StatelessWidget {
-  const _EmptyLine(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 10),
-    child: Text(
-      text,
-      style: TextStyle(color: BoxPalette.of(context).muted, fontSize: 14),
-    ),
-  );
 }
 
 /// V, N ou D dans un carré vert, gris ou rouge.
@@ -460,7 +348,7 @@ class _HeadToHeadSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _SectionTitle(
+        SectionTitle(
           'Face-à-face',
           trailing: games.isEmpty
               ? null
@@ -483,7 +371,7 @@ class _HeadToHeadSection extends StatelessWidget {
                 ),
         ),
         if (games.isEmpty)
-          const _EmptyLine('Première rencontre')
+          const EmptyLine('Première rencontre')
         else
           for (final game in games) HeadToHeadRow(game: game, match: match),
       ],
@@ -728,9 +616,9 @@ class _Header extends StatelessWidget {
         final narrow = constraints.maxWidth < 600;
         final teams = Row(
           children: [
-            Expanded(child: _HeaderTeam(match.homeTeam)),
+            Expanded(child: _HeaderTeam(match.homeTeam, match.competition)),
             SizedBox(width: narrow ? 100 : 150, child: _HeaderScore(match)),
-            Expanded(child: _HeaderTeam(match.awayTeam)),
+            Expanded(child: _HeaderTeam(match.awayTeam, match.competition)),
           ],
         );
         if (narrow) {
@@ -753,14 +641,25 @@ class _Header extends StatelessWidget {
 }
 
 /// Une équipe de l'affiche : l'écusson, et le nom en entier dessous (sur
-/// deux lignes s'il le faut, « ASM Clermont Auvergne »).
+/// deux lignes s'il le faut, « ASM Clermont Auvergne »). Un appui ouvre sa
+/// fiche.
 class _HeaderTeam extends StatelessWidget {
-  const _HeaderTeam(this.team);
+  const _HeaderTeam(this.team, this.competition);
 
   final Team team;
+  final Competition competition;
 
   @override
   Widget build(BuildContext context) {
+    return GestureDetector(
+      key: ValueKey('header-team-${team.id}'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => openTeam(context, team, competition),
+      child: _headerTeamContent(context),
+    );
+  }
+
+  Widget _headerTeamContent(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

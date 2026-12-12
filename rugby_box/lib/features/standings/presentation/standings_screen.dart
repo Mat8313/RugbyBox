@@ -11,6 +11,7 @@ import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/centered_message.dart';
 import '../../../core/ui/club_badge.dart';
 import '../../favorite/presentation/favorite_providers.dart';
+import '../../team/presentation/team_page.dart';
 import '../domain/live_standings.dart';
 import '../domain/standings_pages.dart';
 import 'live_standings_provider.dart';
@@ -195,13 +196,18 @@ class _StandingsTable extends StatelessWidget {
         _Header(title),
         for (final row in part)
           Expanded(
-            child: StandingTile(
-              row,
-              live: live?[row.team.id],
-              highlightColor: row.team.id == favoriteId ? accent : null,
-              // Les zones ne valent que pour le Top 14 : les poules et les
-              // autres championnats ont leurs propres règles.
-              showZones: competition == top14,
+            // Un appui ouvre la fiche du club.
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => openTeam(context, row.team, competition),
+              child: StandingTile(
+                row,
+                live: live?[row.team.id],
+                highlightColor: row.team.id == favoriteId ? accent : null,
+                // Les zones ne valent que pour le Top 14 : les poules et les
+                // autres championnats ont leurs propres règles.
+                showZones: competition == top14,
+              ),
             ),
           ),
       ],
