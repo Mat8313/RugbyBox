@@ -12,16 +12,20 @@ import '../../../core/ui/match_labels.dart';
 import '../../favorite/presentation/favorite_providers.dart';
 import '../../fixtures/presentation/matches_notifier.dart';
 import '../domain/lineup.dart';
-import 'match_lineup_provider.dart';
+import '../domain/match_event.dart';
+import 'match_providers.dart';
 
 /// Ouvre la page de [match] par-dessus l'écran courant.
 void openMatch(BuildContext context, Match match) =>
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => MatchPage(match: match)));
 
-/// La page d'un match : l'affiche en haut (score ou heure), puis les deux
-/// compositions en formation, remplaçants en dessous.
-class MatchPage extends ConsumerWidget {
+/// La page d'un match : l'affiche en haut (score ou heure), puis deux
+/// onglets, la composition et le fil du match.
+///
+/// L'onglet ouvert d'abord dépend du match : la compo avant le coup
+/// d'envoi, le fil dès qu'il a commencé.
+class MatchPage extends ConsumerStatefulWidget {
   const MatchPage({super.key, required this.match});
 
   /// Le match tel qu'il était à l'ouverture. La page lit sa version à jour
@@ -29,8 +33,17 @@ class MatchPage extends ConsumerWidget {
   final Match match;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MatchPage> createState() => _MatchPageState();
+}
+
+class _MatchPageState extends ConsumerState<MatchPage> {
+  /// `null` tant que personne n'a touché aux onglets.
+  bool? _timeline;
+
+  @override
+  Widget build(BuildContext context) {
     final palette = BoxPalette.of(context);
+    final match = widget.match;
     final current =
         ref
             .watch(matchesProvider)
@@ -38,12 +51,11 @@ class MatchPage extends ConsumerWidget {
             ?.where((m) => m.id == match.id)
             .firstOrNull ??
         match;
-    final lineup = ref.watch(
-      matchLineupProvider((
-        competitionId: match.competition.id,
-        matchId: match.id,
-      )),
+    final MatchRef matchRef = (
+      competitionId: match.competition.id,
+      matchId: match.id,
     );
+    final timeline = _timeline ?? current.status.hasScore;
 
     return Scaffold(
       backgroundColor: palette.background,
@@ -54,33 +66,285 @@ class MatchPage extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _Header(current),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  for (final (isTimeline, key, label) in [
+                    (false, 'tab-lineup', 'Composition'),
+                    (true, 'tab-timeline', 'Fil du match'),
+                  ])
+                    Expanded(
+                      child: _Tab(
+                        key: ValueKey(key),
+                        label: label,
+                        selected: isTimeline == timeline,
+                        onTap: () => setState(() => _timeline = isTimeline),
+                      ),
+                    ),
+                ],
+              ),
               const SizedBox(height: 8),
               Expanded(
-                // Même ordre que pour les matchs : la valeur, puis l'erreur
-                // (un réessai porte l'erreur dans un `AsyncLoading`).
-                child: switch (lineup) {
-                  AsyncValue(hasValue: true, :final value?) => _Lineups(
-                    current,
-                    value,
-                  ),
-                  AsyncValue(hasValue: true) => const CenteredMessage(
-                    'Composition pas encore annoncée.\n'
-                    'Elle paraît en général la veille du match.',
-                  ),
-                  AsyncValue(:final error?) => CenteredMessage(
-                    error is Exception
-                        ? 'Composition indisponible pour le moment.\n'
-                              'Nouvel essai dans 1 minute.'
-                        : 'Un problème est survenu.',
-                  ),
-                  _ => Center(
-                    child: CircularProgressIndicator(color: palette.muted),
-                  ),
-                },
+                child: timeline
+                    ? _TimelineTab(current, matchRef)
+                    : _LineupTab(current, matchRef),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Un onglet : un trait sous le texte quand il est ouvert.
+class _Tab extends StatelessWidget {
+  const _Tab({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: selected ? palette.foreground : palette.tile,
+              width: selected ? 2.5 : 1,
+            ),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? palette.foreground : palette.muted,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// L'onglet Composition. Même ordre que pour les matchs : la valeur, puis
+/// l'erreur (un réessai porte l'erreur dans un `AsyncLoading`).
+class _LineupTab extends ConsumerWidget {
+  const _LineupTab(this.match, this.matchRef);
+
+  final Match match;
+  final MatchRef matchRef;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return switch (ref.watch(matchLineupProvider(matchRef))) {
+      AsyncValue(hasValue: true, :final value?) => _Lineups(match, value),
+      AsyncValue(hasValue: true) => const CenteredMessage(
+        'Composition pas encore annoncée.\n'
+        'Elle paraît en général la veille du match.',
+      ),
+      AsyncValue(:final error?) => _ErrorMessage(error, 'Composition'),
+      _ => const _Spinner(),
+    };
+  }
+}
+
+/// L'onglet Fil du match : le plus récent en haut.
+class _TimelineTab extends ConsumerWidget {
+  const _TimelineTab(this.match, this.matchRef);
+
+  final Match match;
+  final MatchRef matchRef;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return switch (ref.watch(matchTimelineProvider(matchRef))) {
+      AsyncValue(hasValue: true, :final value?) when value.isEmpty =>
+        CenteredMessage(
+          match.status.hasScore
+              ? 'Ni point ni carton pour l’instant.'
+              : 'Le fil commence au coup d’envoi.',
+        ),
+      AsyncValue(hasValue: true, :final value?) => ListView(
+        children: [
+          for (final event in value.reversed)
+            TimelineRow(event: event, match: match),
+        ],
+      ),
+      AsyncValue(:final error?) => _ErrorMessage(error, 'Fil du match'),
+      _ => const _Spinner(),
+    };
+  }
+}
+
+/// Panne prévue : « indisponible, nouvel essai » ; bug : message neutre.
+class _ErrorMessage extends StatelessWidget {
+  const _ErrorMessage(this.error, this.what);
+
+  final Object error;
+  final String what;
+
+  @override
+  Widget build(BuildContext context) => CenteredMessage(
+    error is Exception
+        ? '$what indisponible pour le moment.\nNouvel essai dans 1 minute.'
+        : 'Un problème est survenu.',
+  );
+}
+
+class _Spinner extends StatelessWidget {
+  const _Spinner();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: CircularProgressIndicator(color: BoxPalette.of(context).muted),
+  );
+}
+
+/// Le nom d'un événement, en français.
+String matchEventLabel(MatchEventKind kind) => switch (kind) {
+  MatchEventKind.tryScored => 'Essai',
+  MatchEventKind.conversion => 'Transformation',
+  MatchEventKind.penaltyGoal => 'Pénalité',
+  MatchEventKind.dropGoal => 'Drop',
+  MatchEventKind.penaltyTry => 'Essai de pénalité',
+  MatchEventKind.yellowCard => 'Carton jaune',
+  MatchEventKind.redCard => 'Carton rouge',
+};
+
+/// Une ligne du fil : la minute, l'écusson de l'équipe, ce qui s'est passé
+/// et qui, puis le score juste après (en gras pour l'équipe qui marque).
+class TimelineRow extends StatelessWidget {
+  const TimelineRow({super.key, required this.event, required this.match});
+
+  final MatchEvent event;
+  final Match match;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    final team = event.home ? match.homeTeam : match.awayTeam;
+    final scores = event.kind.points > 0;
+    final card = switch (event.kind) {
+      MatchEventKind.yellowCard => const Color(0xFFF5C518),
+      MatchEventKind.redCard => const Color(0xFFD62828),
+      _ => null,
+    };
+    final player = event.player;
+
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: palette.tile)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 44,
+            child: Text(
+              event.clock,
+              style: TextStyle(
+                color: palette.muted,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                fontFeatures: tabularFigures,
+              ),
+            ),
+          ),
+          ClubBadge(team, size: 24),
+          const SizedBox(width: 10),
+          // Un carton : un petit rectangle de sa couleur ; des points : +5.
+          SizedBox(
+            width: 30,
+            child: card != null
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 12,
+                      height: 17,
+                      decoration: BoxDecoration(
+                        color: card,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  )
+                : Text(
+                    '+${event.kind.points}',
+                    style: TextStyle(
+                      color: clubAccent(team.shortName),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+          ),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: matchEventLabel(event.kind),
+                    style: TextStyle(
+                      color: palette.foreground,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (player != null) ...[
+                    const TextSpan(text: '  '),
+                    TextSpan(
+                      text: player,
+                      style: TextStyle(color: palette.muted),
+                    ),
+                  ],
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14),
+            ),
+          ),
+          if (scores)
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${event.homeScore}',
+                    style: TextStyle(
+                      fontWeight: event.home
+                          ? FontWeight.w800
+                          : FontWeight.w500,
+                    ),
+                  ),
+                  const TextSpan(text: ' – '),
+                  TextSpan(
+                    text: '${event.awayScore}',
+                    style: TextStyle(
+                      fontWeight: event.home
+                          ? FontWeight.w500
+                          : FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              style: TextStyle(
+                color: palette.foreground,
+                fontSize: 15,
+                fontFeatures: tabularFigures,
+              ),
+            ),
+        ],
       ),
     );
   }

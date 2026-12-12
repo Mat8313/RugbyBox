@@ -56,11 +56,22 @@ class _FixedMatches extends MatchesNotifier {
   Future<List<Match>> build() async => _matches;
 }
 
-EspnSummaryDto _fixture() => EspnSummaryDto.fromJson(
-  jsonDecode(
-    File('test/fixtures/espn/summary_604322_avant-match.json')
-        .readAsStringSync(),
-  ) as Map<String, dynamic>,
+EspnSummaryDto _fixture([String file = 'summary_604322_avant-match.json']) =>
+    EspnSummaryDto.fromJson(
+      jsonDecode(File('test/fixtures/espn/$file').readAsStringSync())
+          as Map<String, dynamic>,
+    );
+
+/// Leicester 28 – 14 Clermont, terminé, avec son fil.
+final _leicester = Match(
+  id: '604300',
+  competition: competitionById('271937')!,
+  kickoffUtc: DateTime.utc(2026, 12, 12, 13),
+  status: MatchStatus.finished,
+  homeTeam: const Team(id: '25903', name: 'Leicester Tigers', shortName: 'LEI'),
+  awayTeam: const Team(id: '25917', name: 'ASM Clermont', shortName: 'ASM'),
+  homeScore: 28,
+  awayScore: 14,
 );
 
 Future<void> _pump(
@@ -224,4 +235,62 @@ void main() {
       }
     });
   }
+
+  group('fil du match', () {
+    Future<void> pumpLeicester(WidgetTester tester) => _pump(
+      tester,
+      _Source.of(_fixture('summary_leicester_clermont_2026-12-12.json')),
+      opened: _leicester,
+      today: [_leicester],
+    );
+
+    testWidgets('match commencé : le fil d’abord, du plus récent', (
+      tester,
+    ) async {
+      await pumpLeicester(tester);
+
+      // Le plus récent en haut : la dernière transformation (28 – 14).
+      final first = tester.widget<TimelineRow>(find.byType(TimelineRow).first);
+      expect(first.event.homeScore, 28);
+      expect(first.event.awayScore, 14);
+      // Le premier essai du match (Frier, 8e) est tout en bas.
+      await tester.scrollUntilVisible(find.textContaining('Timeo Frier'), 200);
+      final last = tester.widget<TimelineRow>(find.byType(TimelineRow).last);
+      expect(last.event.clock, "8'");
+      expect(find.textContaining('Essai'), findsWidgets);
+    });
+
+    testWidgets('l’onglet Composition montre la compo', (tester) async {
+      await pumpLeicester(tester);
+
+      await tester.tap(find.byKey(const ValueKey('tab-lineup')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LineupSpot), findsNWidgets(15));
+      expect(find.byType(TimelineRow), findsNothing);
+    });
+
+    testWidgets('match pas commencé : la compo d’abord', (tester) async {
+      await _pump(tester, _Source.of(_fixture()));
+
+      expect(find.byType(LineupSpot), findsNWidgets(15));
+
+      await tester.tap(find.byKey(const ValueKey('tab-timeline')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Le fil commence au coup d’envoi.'), findsOneWidget);
+    });
+
+    for (final (name, size) in [
+      ('paysage', const Size(853, 480)),
+      ('portrait', const Size(480, 853)),
+    ]) {
+      testWidgets('le fil tient dans l’écran en $name', (tester) async {
+        tester.view.physicalSize = size;
+        await pumpLeicester(tester);
+
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 }

@@ -103,6 +103,25 @@ void main() {
       expect(summary.rosters!.last.roster, hasLength(23));
     });
 
+    test('lit l’état, les camps et les événements du match', () {
+      final summary = load('summary_leicester_clermont_2026-12-12.json');
+      final competition = summary.header!.competitions!.single;
+
+      expect(competition.status?.type?.state, 'post');
+      expect(competition.competitors!.first.homeAway, 'home');
+      expect(competition.competitors!.first.team?.id, '25903');
+
+      final details = competition.details!;
+      expect(details, hasLength(53));
+      final firstTry = details.first;
+      expect(firstTry.type?.text, 'try');
+      expect(firstTry.clock?.displayValue, "8'");
+      expect(firstTry.team?.id, '25917');
+      expect(firstTry.homeScore, 0);
+      expect(firstTry.awayScore, 5);
+      expect(firstTry.participants!.single.athlete?.displayName, 'Timeo Frier');
+    });
+
     test('sans feuille de match : liste absente, pas d’erreur', () {
       expect(EspnSummaryDto.fromJson({}).rosters, isNull);
     });

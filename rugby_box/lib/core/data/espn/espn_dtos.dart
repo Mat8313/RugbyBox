@@ -150,11 +150,14 @@ class const EspnStatDto({
 }
 
 // --- Résumé d'un match (`summary?event=ID`) ---
-// Seules les feuilles de match sont lues pour l'instant.
+// Les feuilles de match, et l'en-tête (état, camps, événements).
 
 /// Le résumé d'un match.
 @JsonSerializable(createToJson: false)
-class const EspnSummaryDto({required final List<EspnRosterDto>? rosters}) {
+class const EspnSummaryDto({
+  required final List<EspnRosterDto>? rosters,
+  required final EspnSummaryHeaderDto? header,
+}) {
   factory EspnSummaryDto.fromJson(Map<String, dynamic> json) =>
       _$EspnSummaryDtoFromJson(json);
 }
@@ -192,4 +195,68 @@ class const EspnAthleteDto({
 }) {
   factory EspnAthleteDto.fromJson(Map<String, dynamic> json) =>
       _$EspnAthleteDtoFromJson(json);
+}
+
+/// L'en-tête du résumé (`header`).
+@JsonSerializable(createToJson: false)
+class const EspnSummaryHeaderDto({
+  required final List<EspnSummaryCompetitionDto>? competitions,
+}) {
+  factory EspnSummaryHeaderDto.fromJson(Map<String, dynamic> json) =>
+      _$EspnSummaryHeaderDtoFromJson(json);
+}
+
+/// La rencontre vue par le résumé (`header.competitions[]`).
+@JsonSerializable(createToJson: false)
+class const EspnSummaryCompetitionDto({
+  required final EspnStatusDto? status,
+  required final List<EspnCompetitorDto>? competitors,
+
+  /// Les événements du match, dans l'ordre : essais, transformations,
+  /// pénalités, cartons, remplacements…
+  required final List<EspnDetailDto>? details,
+}) {
+  factory EspnSummaryCompetitionDto.fromJson(Map<String, dynamic> json) =>
+      _$EspnSummaryCompetitionDtoFromJson(json);
+}
+
+/// Un événement du match (`details[]`).
+@JsonSerializable(createToJson: false)
+class const EspnDetailDto({
+  required final EspnDetailTypeDto? type,
+  required final EspnClockDto? clock,
+  required final EspnTeamDto? team,
+  required final List<EspnParticipantDto>? participants,
+
+  /// Le score juste après l'événement.
+  required final num? homeScore,
+  required final num? awayScore,
+}) {
+  factory EspnDetailDto.fromJson(Map<String, dynamic> json) =>
+      _$EspnDetailDtoFromJson(json);
+}
+
+/// La nature d'un événement (`details[].type`) : `text` vaut `try`,
+/// `conversion`, `penalty goal`, `yellow card`…
+@JsonSerializable(createToJson: false)
+class const EspnDetailTypeDto({
+  required final String? id,
+  required final String? text,
+}) {
+  factory EspnDetailTypeDto.fromJson(Map<String, dynamic> json) =>
+      _$EspnDetailTypeDtoFromJson(json);
+}
+
+/// Le moment d'un événement (`details[].clock`) : `displayValue` = `22'`.
+@JsonSerializable(createToJson: false)
+class const EspnClockDto({required final String? displayValue}) {
+  factory EspnClockDto.fromJson(Map<String, dynamic> json) =>
+      _$EspnClockDtoFromJson(json);
+}
+
+/// Un joueur concerné par l'événement (`details[].participants[]`).
+@JsonSerializable(createToJson: false)
+class const EspnParticipantDto({required final EspnAthleteDto? athlete}) {
+  factory EspnParticipantDto.fromJson(Map<String, dynamic> json) =>
+      _$EspnParticipantDtoFromJson(json);
 }
