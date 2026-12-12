@@ -75,4 +75,36 @@ void main() {
       expect(toulon.team!.displayName, 'Toulon');
     });
   });
+
+  group('EspnSummaryDto sur une vraie réponse', () {
+    EspnSummaryDto load(String fileName) => EspnSummaryDto.fromJson(
+      jsonDecode(File('test/fixtures/espn/$fileName').readAsStringSync())
+          as Map<String, dynamic>,
+    );
+
+    test('lit les deux feuilles de match d’avant-match', () {
+      final summary = load('summary_604322_avant-match.json');
+
+      expect(summary.rosters, hasLength(2));
+      final home = summary.rosters!.first;
+      expect(home.homeAway, 'home');
+      expect(home.team?.displayName, 'Toulon');
+      expect(home.roster, hasLength(23));
+      final fullback = home.roster!.first;
+      expect(fullback.jersey, '15');
+      expect(fullback.athlete?.displayName, 'Marius Domon');
+      expect(fullback.athlete?.shortName, 'M. Domon');
+    });
+
+    test('lit aussi la feuille d’un match terminé', () {
+      final summary = load('live/summary_604385_2026-09-26_18-40.json');
+
+      expect(summary.rosters!.last.team?.displayName, 'Vannes');
+      expect(summary.rosters!.last.roster, hasLength(23));
+    });
+
+    test('sans feuille de match : liste absente, pas d’erreur', () {
+      expect(EspnSummaryDto.fromJson({}).rosters, isNull);
+    });
+  });
 }

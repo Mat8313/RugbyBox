@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rugby_box/core/data/competitions.dart';
+import 'package:rugby_box/core/data/data_providers.dart';
+import 'package:rugby_box/core/data/espn/espn_data_source.dart';
+import 'package:rugby_box/core/data/espn/espn_dtos.dart';
 import 'package:rugby_box/core/domain/match.dart';
 import 'package:rugby_box/core/domain/standing_row.dart';
 import 'package:rugby_box/core/domain/team.dart';
@@ -9,6 +12,7 @@ import 'package:rugby_box/core/time/clock_sync.dart';
 import 'package:rugby_box/core/ui/box_palette.dart';
 import 'package:rugby_box/features/favorite/presentation/favorite_page.dart';
 import 'package:rugby_box/features/favorite/presentation/favorite_providers.dart';
+import 'package:rugby_box/features/match/presentation/match_page.dart';
 
 const _toulon = Team(id: '25986', name: 'RC Toulon', shortName: 'RCT');
 const _vannes = Team(id: '289337', name: 'RC Vannes', shortName: 'VAN');
@@ -59,6 +63,7 @@ Future<void> _pumpPage(
         favoriteMatchProvider.overrideWithValue(matchState ?? AsyncData(match)),
         favoriteStandingProvider.overrideWithValue(const AsyncData(_standing)),
         nextFavoriteMatchProvider.overrideWithValue(next),
+        espnSummarySourceProvider.overrideWithValue(const _NoSummary()),
         // Jeudi 10/12/2026 à Paris.
         clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 10, 19)),
       ],
@@ -69,6 +74,22 @@ Future<void> _pumpPage(
     ),
   );
   // Laisse finir le fondu vers la palette du mode direct.
+  await tester.pump(const Duration(seconds: 1));
+}
+
+/// Une feuille de match jamais publiée.
+class _NoSummary implements EspnSummarySource {
+  const _NoSummary();
+
+  @override
+  Future<EspnSummaryDto> fetchSummary(String leagueId, String eventId) async =>
+      EspnSummaryDto.fromJson({});
+}
+
+/// Appuie au milieu de la page, puis laisse la page suivante s'ouvrir.
+Future<void> _tapPage(WidgetTester tester) async {
+  await tester.tap(find.byType(FavoritePage));
+  await tester.pump();
   await tester.pump(const Duration(seconds: 1));
 }
 
@@ -217,4 +238,29 @@ void main() {
       });
     }
   }
+
+  group('appui sur la page', () {
+    testWidgets('ouvre le match du jour', (tester) async {
+      await _pumpPage(tester, match: _live);
+      await _tapPage(tester);
+
+      final page = tester.widget<MatchPage>(find.byType(MatchPage));
+      expect(page.match, _live);
+    });
+
+    testWidgets('sans match aujourd’hui : ouvre le prochain', (tester) async {
+      final next = _live.copyWith(id: '999', status: MatchStatus.planned);
+      await _pumpPage(tester, match: null, next: next);
+      await _tapPage(tester);
+
+      expect(tester.widget<MatchPage>(find.byType(MatchPage)).match, next);
+    });
+
+    testWidgets('ni l’un ni l’autre : rien ne s’ouvre', (tester) async {
+      await _pumpPage(tester, match: null);
+      await _tapPage(tester);
+
+      expect(find.byType(MatchPage), findsNothing);
+    });
+  });
 }

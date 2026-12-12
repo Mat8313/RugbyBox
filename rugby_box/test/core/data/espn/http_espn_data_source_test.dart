@@ -41,6 +41,39 @@ void main() {
     });
   });
 
+  test('résumé d’un match : ligue et id du match', () {
+    expect(
+      HttpEspnDataSource.summaryUri('272073', '604322').toString(),
+      'https://site.api.espn.com/apis/site/v2/sports/rugby/272073/summary?event=604322',
+    );
+  });
+
+  test('lit le résumé d’un match à la bonne adresse', () async {
+    Uri? called;
+    final source = HttpEspnDataSource(
+      client: MockClient((request) async {
+        called = request.url;
+        return okFixture('summary_604322_avant-match.json');
+      }),
+    );
+
+    final summary = await source.fetchSummary('272073', '604322');
+
+    expect(summary.rosters, hasLength(2));
+    expect(called, HttpEspnDataSource.summaryUri('272073', '604322'));
+  });
+
+  test('un résumé de forme inattendue lève une FormatException', () async {
+    final source = HttpEspnDataSource(
+      client: MockClient((_) async => http.Response('{"rosters": 3}', 200)),
+    );
+
+    await expectLater(
+      source.fetchSummary('272073', '604322'),
+      throwsFormatException,
+    );
+  });
+
   group('réponses', () {
     test('lit le scoreboard et appelle la bonne adresse', () async {
       Uri? called;

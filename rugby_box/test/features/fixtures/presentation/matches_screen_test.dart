@@ -14,9 +14,19 @@ import 'package:rugby_box/core/time/clock_sync.dart';
 import 'package:rugby_box/features/fixtures/presentation/matches_notifier.dart';
 import 'package:rugby_box/features/fixtures/presentation/matches_screen.dart';
 import 'package:rugby_box/features/fixtures/presentation/upcoming_matches_notifier.dart';
+import 'package:rugby_box/features/match/presentation/match_page.dart';
 
 import '../../../support/fixture_data_source.dart';
 import '../../../support/memory_data_source.dart';
+
+/// Une feuille de match jamais publiée.
+class _NoSummary implements EspnSummarySource {
+  const _NoSummary();
+
+  @override
+  Future<EspnSummaryDto> fetchSummary(String leagueId, String eventId) async =>
+      EspnSummaryDto.fromJson({});
+}
 
 Future<void> _pumpScreen(
   WidgetTester tester,
@@ -27,6 +37,7 @@ Future<void> _pumpScreen(
     ProviderScope(
       overrides: [
         espnDataSourceProvider.overrideWithValue(source),
+        espnSummarySourceProvider.overrideWithValue(const _NoSummary()),
         if (nextRound != null) ...[
           nextRoundProvider.overrideWithValue(AsyncData(nextRound)),
           // Jeudi 10/12/2026 à Paris.
@@ -63,6 +74,27 @@ void main() {
     await tester.pump();
 
     expect(find.byType(MatchTile), findsWidgets);
+  });
+
+  testWidgets('un appui sur un match ouvre sa page', (tester) async {
+    const files = FixtureDataSource(
+      scoreboardFile: 'scoreboard_top14_2026-09-20.json',
+      standingsFile: 'standings_top14_2027.json',
+    );
+    final source = (await tester.runAsync(
+      () async => MemoryDataSource(
+        await files.fetchScoreboard(fixtureLeague, DateTime(0)),
+        await files.fetchStandings(fixtureLeague, 0),
+      ),
+    ))!;
+    await _pumpScreen(tester, source);
+    await tester.pump();
+
+    await tester.tap(find.byType(MatchTile).first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(MatchPage), findsOneWidget);
   });
 
   testWidgets('Annonce un jour sans match', (tester) async {

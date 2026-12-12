@@ -41,6 +41,8 @@ Future<void> bootstrap(
   final store = createDefaultJsonStore();
   final settings = await loadSettings(store);
   final client = http.Client();
+  final espn = HttpEspnDataSource(client: client);
+  final assets = AssetEspnDataSource(bundle: rootBundle);
 
   Widget app = const RugbyBoxApp();
   if (wrap != null) app = wrap(app);
@@ -62,11 +64,12 @@ Future<void> bootstrap(
         // dont le dernier classement est gardé sur la carte.
         espnDataSourceProvider.overrideWithValue(
           config.useMockData
-              ? AssetEspnDataSource(bundle: rootBundle)
-              : CachingEspnDataSource(
-                  inner: HttpEspnDataSource(client: client),
-                  store: store,
-                ),
+              ? assets
+              : CachingEspnDataSource(inner: espn, store: store),
+        ),
+        // Les feuilles de match : demandées à l'ouverture d'un match.
+        espnSummarySourceProvider.overrideWithValue(
+          config.useMockData ? assets : espn,
         ),
         // Les écussons, téléchargés une fois puis gardés sur la carte.
         teamLogosProvider.overrideWithValue(

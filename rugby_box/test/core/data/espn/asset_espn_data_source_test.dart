@@ -27,4 +27,10 @@ void main() {
     expect(scoreboard.events, isEmpty);
     expect(standings.children, isEmpty);
   });
+
+  test('lit la feuille de match embarquée, quel que soit le match', () async {
+    final summary = await source.fetchSummary('270559', '604385');
+
+    expect(summary.rosters, hasLength(2));
+  });
 }

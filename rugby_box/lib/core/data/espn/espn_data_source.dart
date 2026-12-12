@@ -12,3 +12,13 @@ abstract interface class EspnDataSource {
   /// année de fin (`2027` pour 2026-27).
   Future<EspnStandingsDto> fetchStandings(String leagueId, int season);
 }
+
+/// Va chercher le résumé d'un match (feuilles de match…), à la demande.
+///
+/// À part d'[EspnDataSource] : seule la vraie API (et la source fictive)
+/// en a besoin, pas les sources de test du carrousel. Mêmes règles
+/// d'erreur : une [Exception], jamais une `Error`.
+abstract interface class EspnSummarySource {
+  /// Le résumé du match [eventId] de la ligue [leagueId].
+  Future<EspnSummaryDto> fetchSummary(String leagueId, String eventId);
+}

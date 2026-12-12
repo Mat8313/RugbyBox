@@ -132,3 +132,36 @@ EspnStatDto _$EspnStatDtoFromJson(Map<String, dynamic> json) => EspnStatDto(
 
 Map<String, dynamic> _$EspnStatDtoToJson(EspnStatDto instance) =>
     <String, dynamic>{'name': instance.name, 'value': instance.value};
+
+EspnSummaryDto _$EspnSummaryDtoFromJson(Map<String, dynamic> json) =>
+    EspnSummaryDto(
+      rosters: (json['rosters'] as List<dynamic>?)
+          ?.map((e) => EspnRosterDto.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+
+EspnRosterDto _$EspnRosterDtoFromJson(Map<String, dynamic> json) =>
+    EspnRosterDto(
+      homeAway: json['homeAway'] as String?,
+      team: json['team'] == null
+          ? null
+          : EspnTeamDto.fromJson(json['team'] as Map<String, dynamic>),
+      roster: (json['roster'] as List<dynamic>?)
+          ?.map((e) => EspnRosterEntryDto.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+
+EspnRosterEntryDto _$EspnRosterEntryDtoFromJson(Map<String, dynamic> json) =>
+    EspnRosterEntryDto(
+      jersey: json['jersey'] as String?,
+      athlete: json['athlete'] == null
+          ? null
+          : EspnAthleteDto.fromJson(json['athlete'] as Map<String, dynamic>),
+    );
+
+EspnAthleteDto _$EspnAthleteDtoFromJson(Map<String, dynamic> json) =>
+    EspnAthleteDto(
+      displayName: json['displayName'] as String?,
+      shortName: json['shortName'] as String?,
+      lastName: json['lastName'] as String?,
+    );

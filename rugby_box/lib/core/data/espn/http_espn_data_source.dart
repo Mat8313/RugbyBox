@@ -27,7 +27,7 @@ class const HttpEspnDataSource({
 
   /// Au-delà, on abandonne l'appel : l'écran ne reste pas bloqué.
   final Duration timeout = const Duration(seconds: 10),
-}) implements EspnDataSource {
+}) implements EspnDataSource, EspnSummarySource {
   @override
   Future<EspnScoreboardDto> fetchScoreboard(
     String leagueId,
@@ -43,6 +43,20 @@ class const HttpEspnDataSource({
         await _getJson(standingsUri(leagueId, season)),
         EspnStandingsDto.fromJson,
       );
+
+  @override
+  Future<EspnSummaryDto> fetchSummary(String leagueId, String eventId) async =>
+      _parse(
+        await _getJson(summaryUri(leagueId, eventId)),
+        EspnSummaryDto.fromJson,
+      );
+
+  /// `https://site.api.espn.com/apis/site/v2/sports/rugby/{leagueId}/summary?event={eventId}`
+  static Uri summaryUri(String leagueId, String eventId) => Uri.https(
+    'site.api.espn.com',
+    '/apis/site/v2/sports/rugby/$leagueId/summary',
+    {'event': eventId},
+  );
 
   /// `https://site.api.espn.com/apis/site/v2/sports/rugby/{leagueId}/scoreboard?dates=AAAAMMJJ`
   ///

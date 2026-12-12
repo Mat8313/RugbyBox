@@ -11,6 +11,7 @@ import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/club_badge.dart';
 import '../../../core/ui/club_colors.dart';
 import '../../../core/ui/match_labels.dart';
+import '../../match/presentation/match_page.dart';
 import 'favorite_providers.dart';
 
 /// La page « Match du favori » : le score en très grand (style Keynote),
@@ -41,35 +42,45 @@ class FavoritePage extends ConsumerWidget {
         : BoxPalette.of(context);
     final theme = Theme.of(context);
 
-    return AnimatedTheme(
-      duration: const Duration(milliseconds: 700),
-      data: theme.copyWith(
-        brightness: palette.glow != null ? Brightness.dark : theme.brightness,
-        extensions: [palette],
-      ),
-      child: _Backdrop(
-        // Sans les matchs (chargement ou panne), on ne sait pas si le favori
-        // joue : afficher « pas de match » serait un mensonge.
-        child: favorite == null || !asyncMatch.hasValue
-            ? _Placeholder(asyncMatch: asyncMatch, asyncStanding: asyncStanding)
-            : LayoutBuilder(
-                builder: (context, constraints) {
-                  final tiles = _tilesFor(standing);
-                  return constraints.maxWidth > constraints.maxHeight
-                      ? _LandscapeLayout(
-                          favorite: favorite,
-                          match: match,
-                          next: next,
-                          tiles: tiles.take(3).toList(),
-                        )
-                      : _PortraitLayout(
-                          favorite: favorite,
-                          match: match,
-                          next: next,
-                          tiles: tiles,
-                        );
-                },
-              ),
+    // Un appui ouvre le match du jour, sinon le prochain (compositions).
+    final tapped = match ?? next;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: tapped == null ? null : () => openMatch(context, tapped),
+      child: AnimatedTheme(
+        duration: const Duration(milliseconds: 700),
+        data: theme.copyWith(
+          brightness: palette.glow != null ? Brightness.dark : theme.brightness,
+          extensions: [palette],
+        ),
+        child: _Backdrop(
+          // Sans les matchs (chargement ou panne), on ne sait pas si le favori
+          // joue : afficher « pas de match » serait un mensonge.
+          child: favorite == null || !asyncMatch.hasValue
+              ? _Placeholder(
+                  asyncMatch: asyncMatch,
+                  asyncStanding: asyncStanding,
+                )
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final tiles = _tilesFor(standing);
+                    return constraints.maxWidth > constraints.maxHeight
+                        ? _LandscapeLayout(
+                            favorite: favorite,
+                            match: match,
+                            next: next,
+                            tiles: tiles.take(3).toList(),
+                          )
+                        : _PortraitLayout(
+                            favorite: favorite,
+                            match: match,
+                            next: next,
+                            tiles: tiles,
+                          );
+                  },
+                ),
+        ),
       ),
     );
   }

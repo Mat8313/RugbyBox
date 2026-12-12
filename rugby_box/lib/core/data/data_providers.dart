@@ -17,6 +17,14 @@ final espnDataSourceProvider = Provider<EspnDataSource>(
   ),
 );
 
+/// La source des résumés de match (feuilles de match). Fournie par
+/// `bootstrap()` ou par un test, comme [espnDataSourceProvider].
+final espnSummarySourceProvider = Provider<EspnSummarySource>(
+  (ref) => throw UnimplementedError(
+    'espnSummarySourceProvider doit être fourni via ProviderScope(overrides: ...)',
+  ),
+);
+
 /// Le repository de chaque compétition. Une seule instance par compétition
 /// pour toute la vie de l'app : c'est elle qui garde le cache de son
 /// classement.

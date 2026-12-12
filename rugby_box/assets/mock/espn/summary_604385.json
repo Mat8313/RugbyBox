@@ -1,0 +1,344 @@
+{
+ "rosters": [
+  {
+   "homeAway": "home",
+   "team": {
+    "id": "25986",
+    "displayName": "Toulon"
+   },
+   "roster": [
+    {
+     "jersey": "15",
+     "athlete": {
+      "displayName": "Melvyn Jaminet",
+      "shortName": "M. Jaminet"
+     }
+    },
+    {
+     "jersey": "14",
+     "athlete": {
+      "displayName": "Oliver Cowie",
+      "shortName": "O. Cowie"
+     }
+    },
+    {
+     "jersey": "13",
+     "athlete": {
+      "displayName": "Huw Jones",
+      "shortName": "H. Jones"
+     }
+    },
+    {
+     "jersey": "12",
+     "athlete": {
+      "displayName": "Juan Ignacio Brex",
+      "shortName": "J. Brex"
+     }
+    },
+    {
+     "jersey": "11",
+     "athlete": {
+      "displayName": "Mathis Ferte",
+      "shortName": "M. Ferte"
+     }
+    },
+    {
+     "jersey": "10",
+     "athlete": {
+      "displayName": "Tomas Albornoz",
+      "shortName": "T. Albornoz"
+     }
+    },
+    {
+     "jersey": "9",
+     "athlete": {
+      "displayName": "Ben White",
+      "shortName": "B. White"
+     }
+    },
+    {
+     "jersey": "1",
+     "athlete": {
+      "displayName": "Leo Ametlla",
+      "shortName": "L. Ametlla"
+     }
+    },
+    {
+     "jersey": "2",
+     "athlete": {
+      "displayName": "Teddy Baubigny",
+      "shortName": "T. Baubigny"
+     }
+    },
+    {
+     "jersey": "3",
+     "athlete": {
+      "displayName": "Kyle Sinckler",
+      "shortName": "K. Sinckler"
+     }
+    },
+    {
+     "jersey": "4",
+     "athlete": {
+      "displayName": "Corentin Mezou",
+      "shortName": "C. Mezou"
+     }
+    },
+    {
+     "jersey": "5",
+     "athlete": {
+      "displayName": "David Ribbans",
+      "shortName": "D. Ribbans"
+     }
+    },
+    {
+     "jersey": "6",
+     "athlete": {
+      "displayName": "Junior Kpoku",
+      "shortName": "J. Kpoku"
+     }
+    },
+    {
+     "jersey": "7",
+     "athlete": {
+      "displayName": "Esteban Abadie",
+      "shortName": "E. Abadie"
+     }
+    },
+    {
+     "jersey": "8",
+     "athlete": {
+      "displayName": "Lewis Ludlam",
+      "shortName": "L. Ludlam"
+     }
+    },
+    {
+     "jersey": "16",
+     "athlete": {
+      "displayName": "Pierre Damond",
+      "shortName": "P. Damond"
+     }
+    },
+    {
+     "jersey": "17",
+     "athlete": {
+      "displayName": "Jean-Baptiste Gros",
+      "shortName": "J. Gros"
+     }
+    },
+    {
+     "jersey": "18",
+     "athlete": {
+      "displayName": "Swan Rebbadj",
+      "shortName": "S. Rebbadj"
+     }
+    },
+    {
+     "jersey": "19",
+     "athlete": {
+      "displayName": "Charles Ollivon",
+      "shortName": "C. Ollivon"
+     }
+    },
+    {
+     "jersey": "20",
+     "athlete": {
+      "displayName": "Gael Fickou",
+      "shortName": "G. Fickou"
+     }
+    },
+    {
+     "jersey": "21",
+     "athlete": {
+      "displayName": "Baptiste Serin",
+      "shortName": "B. Serin"
+     }
+    },
+    {
+     "jersey": "22",
+     "athlete": {
+      "displayName": "Luka Keletaona",
+      "shortName": "L. Keletaona"
+     }
+    },
+    {
+     "jersey": "23",
+     "athlete": {
+      "displayName": "Owen Sorhaindo",
+      "shortName": "O. Sorhaindo"
+     }
+    }
+   ]
+  },
+  {
+   "homeAway": "away",
+   "team": {
+    "id": "289337",
+    "displayName": "Vannes"
+   },
+   "roster": [
+    {
+     "jersey": "15",
+     "athlete": {
+      "displayName": "Joe Jonas",
+      "shortName": "J. Jonas"
+     }
+    },
+    {
+     "jersey": "14",
+     "athlete": {
+      "displayName": "Paul Surano",
+      "shortName": "P. Surano"
+     }
+    },
+    {
+     "jersey": "13",
+     "athlete": {
+      "displayName": "Ben Stevenson",
+      "shortName": "B. Stevenson"
+     }
+    },
+    {
+     "jersey": "12",
+     "athlete": {
+      "displayName": "Inia Tabuavou",
+      "shortName": "I. Tabuavou"
+     }
+    },
+    {
+     "jersey": "11",
+     "athlete": {
+      "displayName": "Nathanael Hulleu",
+      "shortName": "N. Hulleu"
+     }
+    },
+    {
+     "jersey": "10",
+     "athlete": {
+      "displayName": "Jean Cotarmanac'h",
+      "shortName": "J. Cotarmanac'h"
+     }
+    },
+    {
+     "jersey": "9",
+     "athlete": {
+      "displayName": "Simione Kuruvoli",
+      "shortName": "S. Kuruvoli"
+     }
+    },
+    {
+     "jersey": "1",
+     "athlete": {
+      "displayName": "Giorgi Beria",
+      "shortName": "G. Beria"
+     }
+    },
+    {
+     "jersey": "2",
+     "athlete": {
+      "displayName": "Mills Sanerivi",
+      "shortName": "M. Sanerivi"
+     }
+    },
+    {
+     "jersey": "3",
+     "athlete": {
+      "displayName": "Simon Bourgeois",
+      "shortName": "S. Bourgeois"
+     }
+    },
+    {
+     "jersey": "4",
+     "athlete": {
+      "displayName": "Eric Marks",
+      "shortName": "E. Marks"
+     }
+    },
+    {
+     "jersey": "5",
+     "athlete": {
+      "displayName": "Matteo Desjeux",
+      "shortName": "M. Desjeux"
+     }
+    },
+    {
+     "jersey": "6",
+     "athlete": {
+      "displayName": "Juan Bautista Pedemonte",
+      "shortName": "J. Pedemonte"
+     }
+    },
+    {
+     "jersey": "7",
+     "athlete": {
+      "displayName": "Steeve Blanc-Mappaz",
+      "shortName": "S. Blanc-Mappaz"
+     }
+    },
+    {
+     "jersey": "8",
+     "athlete": {
+      "displayName": "Ioane Iashagashvili",
+      "shortName": "I. Iashagashvili"
+     }
+    },
+    {
+     "jersey": "16",
+     "athlete": {
+      "displayName": "Hayam El Bibouji",
+      "shortName": "H. El Bibouji"
+     }
+    },
+    {
+     "jersey": "17",
+     "athlete": {
+      "displayName": "Hugo Djehi",
+      "shortName": "H. Djehi"
+     }
+    },
+    {
+     "jersey": "18",
+     "athlete": {
+      "displayName": "Timothe Mezou",
+      "shortName": "T. Mezou"
+     }
+    },
+    {
+     "jersey": "19",
+     "athlete": {
+      "displayName": "Sione Kalamafoni",
+      "shortName": "S. Kalamafoni"
+     }
+    },
+    {
+     "jersey": "20",
+     "athlete": {
+      "displayName": "Simon Augry",
+      "shortName": "S. Augry"
+     }
+    },
+    {
+     "jersey": "21",
+     "athlete": {
+      "displayName": "Clovis Le Bail",
+      "shortName": "C. Le Bail"
+     }
+    },
+    {
+     "jersey": "22",
+     "athlete": {
+      "displayName": "Enzo Benmegal",
+      "shortName": "E. Benmegal"
+     }
+    },
+    {
+     "jersey": "23",
+     "athlete": {
+      "displayName": "Nick Schonert",
+      "shortName": "N. Schonert"
+     }
+    }
+   ]
+  }
+ ]
+}

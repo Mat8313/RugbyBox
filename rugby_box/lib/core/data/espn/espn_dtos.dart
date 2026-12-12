@@ -148,3 +148,48 @@ class const EspnStatDto({
   /// Pour garder le classement sur la carte SD.
   Map<String, dynamic> toJson() => _$EspnStatDtoToJson(this);
 }
+
+// --- Résumé d'un match (`summary?event=ID`) ---
+// Seules les feuilles de match sont lues pour l'instant.
+
+/// Le résumé d'un match.
+@JsonSerializable(createToJson: false)
+class const EspnSummaryDto({required final List<EspnRosterDto>? rosters}) {
+  factory EspnSummaryDto.fromJson(Map<String, dynamic> json) =>
+      _$EspnSummaryDtoFromJson(json);
+}
+
+/// La feuille de match d'un camp (`rosters[]`).
+@JsonSerializable(createToJson: false)
+class const EspnRosterDto({
+  required final String? homeAway,
+  required final EspnTeamDto? team,
+  required final List<EspnRosterEntryDto>? roster,
+}) {
+  factory EspnRosterDto.fromJson(Map<String, dynamic> json) =>
+      _$EspnRosterDtoFromJson(json);
+}
+
+/// Un joueur de la feuille (`roster[]`).
+///
+/// Pas de `starter` ni de `captain` : ESPN les laisse toujours à `false`.
+/// Seul le numéro (`jersey`) dit qui est titulaire (1 à 15).
+@JsonSerializable(createToJson: false)
+class const EspnRosterEntryDto({
+  required final String? jersey,
+  required final EspnAthleteDto? athlete,
+}) {
+  factory EspnRosterEntryDto.fromJson(Map<String, dynamic> json) =>
+      _$EspnRosterEntryDtoFromJson(json);
+}
+
+/// Le joueur lui-même (`roster[].athlete`).
+@JsonSerializable(createToJson: false)
+class const EspnAthleteDto({
+  required final String? displayName,
+  required final String? shortName,
+  required final String? lastName,
+}) {
+  factory EspnAthleteDto.fromJson(Map<String, dynamic> json) =>
+      _$EspnAthleteDtoFromJson(json);
+}

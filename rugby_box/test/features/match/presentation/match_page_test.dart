@@ -1,0 +1,227 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rugby_box/core/data/competitions.dart';
+import 'package:rugby_box/core/data/data_providers.dart';
+import 'package:rugby_box/core/data/espn/espn_data_source.dart';
+import 'package:rugby_box/core/data/espn/espn_dtos.dart';
+import 'package:rugby_box/core/domain/match.dart';
+import 'package:rugby_box/core/domain/team.dart';
+import 'package:rugby_box/core/time/clock_sync.dart';
+import 'package:rugby_box/core/ui/box_palette.dart';
+import 'package:rugby_box/features/fixtures/presentation/matches_notifier.dart';
+import 'package:rugby_box/features/match/presentation/match_page.dart';
+
+final _match = Match(
+  id: '604322',
+  competition: competitionById('272073')!,
+  kickoffUtc: DateTime.utc(2026, 12, 12, 20),
+  status: MatchStatus.planned,
+  homeTeam: const Team(id: '25986', name: 'RC Toulon', shortName: 'RCT'),
+  awayTeam: const Team(id: '1', name: 'Black Lion', shortName: 'BLA'),
+);
+
+/// Répond toujours la même chose (ou ne répond jamais, ou échoue).
+class _Source implements EspnSummarySource {
+  _Source.of(this._summary) : _error = null, _never = false;
+  _Source.failing()
+    : _summary = null,
+      _error = Exception('pas de réseau'),
+      _never = false;
+  _Source.never() : _summary = null, _error = null, _never = true;
+
+  final EspnSummaryDto? _summary;
+  final Exception? _error;
+  final bool _never;
+
+  @override
+  Future<EspnSummaryDto> fetchSummary(String leagueId, String eventId) {
+    if (_never) return Completer<EspnSummaryDto>().future;
+    if (_error case final error?) return Future.error(error);
+    return Future.value(_summary);
+  }
+}
+
+class _FixedMatches extends MatchesNotifier {
+  _FixedMatches(this._matches);
+
+  final List<Match> _matches;
+
+  @override
+  Future<List<Match>> build() async => _matches;
+}
+
+EspnSummaryDto _fixture() => EspnSummaryDto.fromJson(
+  jsonDecode(
+    File('test/fixtures/espn/summary_604322_avant-match.json')
+        .readAsStringSync(),
+  ) as Map<String, dynamic>,
+);
+
+Future<void> _pump(
+  WidgetTester tester,
+  EspnSummarySource source, {
+  Size size = const Size(853, 480),
+  List<Match>? today,
+  Match? opened,
+  // Une roue tourne sans fin : `pumpAndSettle` attendrait pour rien.
+  bool settle = true,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        espnSummarySourceProvider.overrideWithValue(source),
+        matchesProvider.overrideWith(() => _FixedMatches(today ?? [_match])),
+        clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 12, 17)),
+      ],
+      child: MaterialApp(
+        theme: ThemeData(extensions: const [BoxPalette.night]),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => openMatch(context, opened ?? _match),
+            child: const Text('ouvrir'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('ouvrir'));
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+}
+
+void main() {
+  testWidgets('montre une équipe en grand, l’autre d’un appui', (tester) async {
+    await _pump(tester, _Source.of(_fixture()));
+
+    expect(find.text('RC Toulon'), findsWidgets);
+    expect(find.text('Black Lion'), findsWidgets);
+    // Le favori (Toulon) d'abord : le nom de famille, et le banc.
+    expect(find.text('Domon'), findsOneWidget);
+    expect(find.text('Slimani'), findsOneWidget);
+    expect(find.text('Metreveli'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('switch-away')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Metreveli'), findsOneWidget);
+    expect(find.text('Domon'), findsNothing);
+  });
+
+  testWidgets('le favori ne joue pas : l’équipe qui reçoit d’abord', (
+    tester,
+  ) async {
+    final other = _match.copyWith(
+      homeTeam: const Team(id: '7', name: 'Lions', shortName: 'LIO'),
+    );
+    await _pump(tester, _Source.of(_fixture()), opened: other, today: [other]);
+
+    expect(find.text('Domon'), findsOneWidget);
+  });
+
+  testWidgets('le favori joue à l’extérieur : son équipe d’abord quand même', (
+    tester,
+  ) async {
+    final away = _match.copyWith(
+      homeTeam: _match.awayTeam,
+      awayTeam: _match.homeTeam,
+    );
+    await _pump(tester, _Source.of(_fixture()), opened: away, today: [away]);
+
+    // Toulon joue à l'extérieur : sa feuille est celle de l'« away ».
+    expect(find.text('Metreveli'), findsOneWidget);
+  });
+
+  testWidgets('le score suit le match en direct', (tester) async {
+    final live = _match.copyWith(
+      status: MatchStatus.inProgress,
+      homeScore: 12,
+      awayScore: 3,
+    );
+    await _pump(tester, _Source.of(_fixture()), today: [live]);
+
+    expect(find.text('12 – 3'), findsOneWidget);
+  });
+
+  testWidgets('compo pas encore publiée : le dit', (tester) async {
+    await _pump(tester, _Source.of(EspnSummaryDto.fromJson({})));
+
+    expect(find.textContaining('pas encore annoncée'), findsOneWidget);
+  });
+
+  testWidgets('panne : annonce un nouvel essai', (tester) async {
+    await _pump(tester, _Source.failing());
+
+    expect(find.textContaining('Nouvel essai dans 1 minute'), findsOneWidget);
+  });
+
+  testWidgets('pendant le chargement : une roue', (tester) async {
+    await _pump(tester, _Source.never(), settle: false);
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('« Retour » revient à l’écran précédent', (tester) async {
+    await _pump(tester, _Source.of(_fixture()));
+
+    await tester.tap(find.byTooltip('Retour'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MatchPage), findsNothing);
+  });
+
+  for (final (name, size) in [
+    ('paysage', const Size(853, 480)),
+    ('portrait', const Size(480, 853)),
+  ]) {
+    testWidgets('tient dans l’écran en $name', (tester) async {
+      final longNames = _match.copyWith(
+        homeTeam: const Team(
+          id: '1',
+          name: 'Leicester Tigers',
+          shortName: 'LEI',
+        ),
+        awayTeam: const Team(
+          id: '2',
+          name: 'ASM Clermont Auvergne',
+          shortName: 'ASM',
+        ),
+      );
+      await _pump(
+        tester,
+        _Source.of(_fixture()),
+        size: size,
+        today: [longNames],
+      );
+
+      expect(tester.takeException(), isNull);
+      final page = tester.getRect(find.byType(MatchPage));
+      for (final element in find.byType(LineupSpot).evaluate()) {
+        final rect = tester.getRect(find.byWidget(element.widget));
+        expect(page.contains(rect.center), isTrue);
+      }
+      expect(find.byType(LineupSpot), findsNWidgets(15));
+      // Les noms des équipes en entier dans l'en-tête, même à l'étroit.
+      for (final name in ['Leicester Tigers', 'ASM Clermont Auvergne']) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find
+              .descendant(of: find.byType(MatchPage), matching: find.text(name))
+              .first,
+        );
+        expect(paragraph.didExceedMaxLines, isFalse, reason: name);
+      }
+    });
+  }
+}

@@ -11,6 +11,7 @@ import '../../../core/ui/centered_message.dart';
 import '../../../core/ui/club_badge.dart';
 import '../../../core/ui/match_labels.dart';
 import '../../favorite/presentation/favorite_providers.dart';
+import '../../match/presentation/match_page.dart';
 import 'matches_notifier.dart';
 import 'upcoming_matches_notifier.dart';
 
@@ -127,15 +128,21 @@ class _MatchList extends StatelessWidget {
         final height = math.min(share, maxHeight);
 
         final mixed = matches.map((m) => m.competition.id).toSet().length > 1;
-        Widget tile(Match match) => MatchTile(
-          match,
-          compact: compact,
-          showDay: showDay,
-          showCompetition: mixed,
-          highlightColor:
-              match.homeTeam.id == favoriteId || match.awayTeam.id == favoriteId
-              ? accent
-              : null,
+        // Un appui ouvre la page du match (compositions).
+        Widget tile(Match match) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => openMatch(context, match),
+          child: MatchTile(
+            match,
+            compact: compact,
+            showDay: showDay,
+            showCompetition: mixed,
+            highlightColor:
+                match.homeTeam.id == favoriteId ||
+                    match.awayTeam.id == favoriteId
+                ? accent
+                : null,
+          ),
         );
 
         if (height < minHeight) {
