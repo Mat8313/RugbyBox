@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/team.dart';
-import '../logos/logo_tone.dart';
 import '../logos/team_logos.dart';
 import 'club_colors.dart';
 
@@ -32,26 +31,9 @@ class ClubBadge extends ConsumerWidget {
       semanticLabel: team.name,
       errorBuilder: (_, _, _) => pastille,
     );
-    final needsBacking =
-        Theme.of(context).brightness == Brightness.dark &&
-        (ref.watch(teamLogoIsDarkProvider(team.id)).value ?? false);
-    if (!needsBacking) return SizedBox.square(dimension: size, child: image);
-
-    // Écusson sombre sur fond sombre (Saracens, Glasgow, Connacht) : un
-    // jeton presque blanc. Seulement pour eux : un écusson blanc (Black
-    // Lion) disparaîtrait dessus, et un disque gris pour tous reste
-    // illisible à 24 px.
-    return Container(
-      key: ValueKey('logo-backing-${team.id}'),
-      width: size,
-      height: size,
-      padding: EdgeInsets.all(size * 0.1),
-      decoration: const BoxDecoration(
-        color: Color(0xEBFFFFFF),
-        shape: BoxShape.circle,
-      ),
-      child: image,
-    );
+    // Pas de fond, même pour un écusson sombre sur fond noir : essayé
+    // (disque blanc), jugé moins beau sur la box que l'écusson brut.
+    return SizedBox.square(dimension: size, child: image);
   }
 }
 
