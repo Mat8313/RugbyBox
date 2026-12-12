@@ -12,19 +12,34 @@ import 'package:flutter/material.dart';
 /// Pendant un match en direct, [lockedIndex] garde une page à l'écran : le
 /// carrousel y va et ne tourne plus. On peut encore glisser au doigt ; la
 /// page gardée revient après [resumeLockAfter] sans toucher.
+///
+/// Rotation arrêtée ([interval] `null`) : la page d'accueil [homeIndex]
+/// joue le rôle de la page gardée.
 class HomeCarousel extends StatefulWidget {
   const HomeCarousel({
     super.key,
     required this.pages,
     this.interval = const Duration(seconds: 12),
+    this.slots,
+    this.homeIndex = 0,
     this.lockedIndex,
     this.resumeLockAfter = const Duration(seconds: 30),
-  }) : assert(lockedIndex == null || lockedIndex < pages.length);
+  }) : assert(lockedIndex == null || lockedIndex < pages.length),
+       assert(homeIndex < pages.length),
+       assert(slots == null || slots.length == pages.length);
 
   final List<Widget> pages;
 
-  /// Temps passé sur chaque page avant de passer à la suivante.
-  final Duration interval;
+  /// Temps passé sur une page avant de passer à la suivante, `null` pour
+  /// ne pas tourner.
+  final Duration? interval;
+
+  /// Le nombre d'[interval] que chaque page reste à l'écran (1 par
+  /// défaut) : une page qui fait tourner 4 poules en demande 4.
+  final List<int>? slots;
+
+  /// La page du démarrage.
+  final int homeIndex;
 
   /// La page gardée à l'écran, ou `null` pour tourner.
   final int? lockedIndex;
@@ -41,10 +56,15 @@ class _HomeCarouselState extends State<HomeCarousel> {
   // glisser vers la gauche dès la première page. Un multiple du nombre de
   // pages, pour commencer sur la page 0.
   late final _controller = PageController(
-    initialPage: widget.pages.length * 1000 + (widget.lockedIndex ?? 0),
+    initialPage: widget.pages.length * 1000 + (_target ?? widget.homeIndex),
   );
   Timer? _timer;
-  late int _current = widget.lockedIndex ?? 0;
+  late int _current = _target ?? widget.homeIndex;
+
+  /// La page où revenir sans toucher : celle du direct, sinon l'accueil
+  /// quand la rotation est arrêtée, sinon aucune.
+  int? get _target =>
+      widget.lockedIndex ?? (widget.interval == null ? widget.homeIndex : null);
 
   @override
   void initState() {
@@ -55,7 +75,11 @@ class _HomeCarouselState extends State<HomeCarousel> {
   @override
   void didUpdateWidget(HomeCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.lockedIndex == widget.lockedIndex) return;
+    if (oldWidget.lockedIndex == widget.lockedIndex &&
+        oldWidget.interval == widget.interval &&
+        oldWidget.homeIndex == widget.homeIndex) {
+      return;
+    }
     _restartTimer();
     _goToLocked();
   }
@@ -63,15 +87,16 @@ class _HomeCarouselState extends State<HomeCarousel> {
   static const _slide = Duration(milliseconds: 900);
   static const _curve = Curves.easeInOutCubic;
 
-  /// Verrouillé : un seul tic, qui ramène à la page gardée. Sinon, un tic
-  /// par page.
+  /// Une page gardée : un seul tic, qui y ramène. Sinon, un tic pour
+  /// passer à la page suivante, rallumé à chaque changement de page.
   void _restartTimer() {
     _timer?.cancel();
-    if (widget.lockedIndex != null) {
+    if (_target != null) {
       _timer = Timer(widget.resumeLockAfter, _goToLocked);
       return;
     }
-    _timer = Timer.periodic(widget.interval, (_) {
+    final slots = widget.slots?[_current] ?? 1;
+    _timer = Timer(widget.interval! * slots, () {
       if (!_controller.hasClients) return;
       _controller.nextPage(duration: _slide, curve: _curve);
     });
@@ -80,7 +105,7 @@ class _HomeCarouselState extends State<HomeCarousel> {
   /// Va à la page gardée, dans le même tour de la boucle que la page
   /// affichée (au plus quelques pages à traverser).
   void _goToLocked() {
-    final locked = widget.lockedIndex;
+    final locked = _target;
     if (locked == null || !_controller.hasClients) return;
     final page = _controller.page!.round();
     final target = page - page % widget.pages.length + locked;

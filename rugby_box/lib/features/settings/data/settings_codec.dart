@@ -1,5 +1,6 @@
 import '../../../core/data/competitions.dart';
 import '../../../core/data/espn/espn_team_names.dart';
+import '../domain/carousel_settings.dart';
 import '../domain/settings.dart';
 
 /// Le document JSON des réglages, avec des clés lisibles à la main (on peut
@@ -10,6 +11,12 @@ Map<String, Object> settingsToJson(Settings settings) => {
   'followedCompetitionIds': settings.followedCompetitionIds.toList(),
   'setupDone': settings.setupDone,
   'liveLock': settings.liveLock.name,
+  'carousel': {
+    'intervalSeconds': settings.carousel.intervalSeconds,
+    'order': settings.carousel.order,
+    'hidden': settings.carousel.hidden.toList(),
+    'home': settings.carousel.home,
+  },
 };
 
 /// Les réglages lus dans [json], champ par champ : un champ absent, abîmé
@@ -50,5 +57,28 @@ Settings settingsFromJson(Object? json) {
     setupDone: setupDone != false,
     liveLock:
         LiveLock.values.asNameMap()[json['liveLock']] ?? LiveLock.favoriteFirst,
+    carousel: _carouselFromJson(json['carousel']),
+  );
+}
+
+/// Le carrousel lu dans [json], champ par champ comme le reste.
+CarouselSettings _carouselFromJson(Object? json) {
+  if (json is! Map) return const CarouselSettings();
+
+  const defaults = CarouselSettings();
+  final seconds = json['intervalSeconds'];
+  final home = json['home'];
+  List<String> strings(Object? list) => [
+    if (list is List)
+      for (final id in list)
+        if (id is String) id,
+  ];
+  return CarouselSettings(
+    intervalSeconds: carouselIntervalChoices.contains(seconds)
+        ? seconds as int
+        : defaults.intervalSeconds,
+    order: strings(json['order']),
+    hidden: strings(json['hidden']).toSet(),
+    home: home is String ? home : defaults.home,
   );
 }

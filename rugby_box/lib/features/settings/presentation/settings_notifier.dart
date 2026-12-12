@@ -7,6 +7,7 @@ import '../../../core/network/wifi_forget.dart';
 import '../../../core/storage/json_store.dart';
 import '../../../core/storage/storage_providers.dart';
 import '../data/settings_codec.dart';
+import '../domain/carousel_settings.dart';
 import '../domain/settings.dart';
 
 final _log = Logger('Settings');
@@ -45,6 +46,9 @@ class SettingsNotifier extends Notifier<Settings> {
 
   Future<void> setLiveLock(LiveLock lock) =>
       _update(state.copyWith(liveLock: lock));
+
+  Future<void> setCarousel(CarouselSettings carousel) =>
+      _update(state.copyWith(carousel: carousel));
 
   /// Suit ou ne suit plus la compétition [id]. La dernière ne peut pas être
   /// retirée : une box sans compétition n'afficherait rien.

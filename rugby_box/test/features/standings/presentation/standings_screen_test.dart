@@ -5,15 +5,53 @@ import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/core/data/data_providers.dart';
 import 'package:rugby_box/core/data/espn/espn_data_source.dart';
 import 'package:rugby_box/core/data/espn/espn_dtos.dart';
+import 'package:rugby_box/core/domain/standing_row.dart';
+import 'package:rugby_box/core/domain/team.dart';
 import 'package:rugby_box/core/time/clock_sync.dart';
 import 'package:rugby_box/features/settings/domain/settings.dart';
 import 'package:rugby_box/features/settings/presentation/settings_notifier.dart';
 import 'package:rugby_box/features/standings/domain/live_standings.dart';
 import 'package:rugby_box/features/standings/presentation/live_standings_provider.dart';
+import 'package:rugby_box/features/standings/presentation/standings_notifier.dart';
 import 'package:rugby_box/features/standings/presentation/standings_screen.dart';
 
 import '../../../support/fixture_data_source.dart';
 import '../../../support/memory_data_source.dart';
+
+class _FixedStandings extends StandingsNotifier {
+  _FixedStandings(super.competition, this._rows);
+
+  final List<StandingRow> _rows;
+
+  @override
+  Future<List<StandingRow>> build() async => _rows;
+}
+
+/// Trois poules de deux ; Toulon (le favori par défaut) dans la Poule 2.
+List<StandingRow> _pools() => [
+  for (final (i, (id, group)) in [
+    ('a1', 'Poule 1'),
+    ('a2', 'Poule 1'),
+    ('25986', 'Poule 2'),
+    ('b2', 'Poule 2'),
+    ('c1', 'Poule 3'),
+    ('c2', 'Poule 3'),
+  ].indexed)
+    StandingRow(
+      team: Team(id: id, name: 'Club $id', shortName: id),
+      group: group,
+      season: 2027,
+      rank: i % 2 + 1,
+      won: 0,
+      drawn: 0,
+      lost: 0,
+      pointsFor: 0,
+      pointsAgainst: 0,
+      tryBonus: 0,
+      losingBonus: 0,
+      points: 0,
+    ),
+];
 
 Future<void> _pumpScreen(
   WidgetTester tester,
@@ -226,6 +264,74 @@ void main() {
       expect(find.text('Provisoire · en direct'), findsNothing);
       expect(find.byKey(const ValueKey('rank-up')), findsNothing);
       expect(find.byKey(const ValueKey('playing')), findsNothing);
+    });
+  });
+
+  group('poules', () {
+    const interval = Duration(seconds: 12);
+    final cup = competitionById('271937')!;
+
+    Future<void> pumpPools(WidgetTester tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            standingsProvider(cup)
+                .overrideWith(() => _FixedStandings(cup, _pools())),
+            liveStandingsProvider(cup).overrideWithValue(null),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: StandingsScreen(competition: cup, poolInterval: interval),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    testWidgets('la poule du favori d’abord', (tester) async {
+      await pumpPools(tester);
+
+      expect(find.text('Club 25986'), findsOneWidget);
+      expect(find.text('Club a1'), findsNothing);
+      expect(find.textContaining('Poule 2'), findsOneWidget);
+    });
+
+    testWidgets('puis les autres, une par intervalle, et on recommence', (
+      tester,
+    ) async {
+      await pumpPools(tester);
+
+      await tester.pump(interval);
+      await tester.pumpAndSettle();
+      expect(find.text('Club a1'), findsOneWidget);
+      expect(find.text('Club 25986'), findsNothing);
+
+      await tester.pump(interval);
+      await tester.pumpAndSettle();
+      expect(find.text('Club c1'), findsOneWidget);
+
+      await tester.pump(interval);
+      await tester.pumpAndSettle();
+      expect(find.text('Club 25986'), findsOneWidget);
+    });
+
+    testWidgets('des points en bas disent quelle poule est affichée', (
+      tester,
+    ) async {
+      await pumpPools(tester);
+
+      expect(find.byKey(const ValueKey('pool-dots')), findsOneWidget);
+    });
+
+    testWidgets('un classement unique ne tourne pas', (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pumpScreen(tester, await _realStandings(tester));
+      await tester.pump();
+
+      expect(find.byKey(const ValueKey('pool-dots')), findsNothing);
     });
   });
 }

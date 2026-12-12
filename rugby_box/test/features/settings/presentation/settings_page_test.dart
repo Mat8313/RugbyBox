@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rugby_box/app/carousel_pages.dart';
 import 'package:rugby_box/app/rugby_box_app.dart';
 import 'package:rugby_box/core/config/app_config.dart';
 import 'package:rugby_box/core/data/data_providers.dart';
@@ -229,14 +230,87 @@ void main() {
     testWidgets('un appui change la page gardée en direct', (tester) async {
       final container = await openCarousel(tester);
 
-      await tester.tap(find.widgetWithText(LiveLockChoice, 'Ne rien garder'));
+      final off = find.widgetWithText(LiveLockChoice, 'Ne rien garder');
+      await tester.ensureVisible(off);
+      await tester.pumpAndSettle();
+      await tester.tap(off);
       await tester.pump();
 
       expect(container.read(settingsProvider).liveLock, LiveLock.off);
-      final off = tester.widget<LiveLockChoice>(
-        find.widgetWithText(LiveLockChoice, 'Ne rien garder'),
+      expect(tester.widget<LiveLockChoice>(off).selected, isTrue);
+    });
+
+    testWidgets('une ligne par page possible, dans l’ordre', (tester) async {
+      final container = await openCarousel(tester);
+
+      final rows = tester
+          .widgetList<CarouselPageRow>(find.byType(CarouselPageRow))
+          .map((r) => r.id);
+      expect(rows, container.read(allCarouselPagesProvider));
+      expect(find.text('Mon équipe'), findsOneWidget);
+      expect(find.text('Classement · Top 14'), findsOneWidget);
+    });
+
+    Future<void> tapKey(WidgetTester tester, String key) async {
+      final finder = find.byKey(ValueKey(key));
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('masquer puis réafficher une page', (tester) async {
+      final container = await openCarousel(tester);
+
+      await tapKey(tester, 'visible-matches');
+      expect(container.read(settingsProvider).carousel.hidden, {'matches'});
+
+      await tapKey(tester, 'visible-matches');
+      expect(container.read(settingsProvider).carousel.hidden, isEmpty);
+    });
+
+    testWidgets('descendre une page change l’ordre', (tester) async {
+      final container = await openCarousel(tester);
+
+      await tapKey(tester, 'down-favorite');
+
+      expect(container.read(settingsProvider).carousel.order.take(2), [
+        'multiplex',
+        'favorite',
+      ]);
+      final rows = tester
+          .widgetList<CarouselPageRow>(find.byType(CarouselPageRow))
+          .map((r) => r.id);
+      expect(rows.take(2), ['multiplex', 'favorite']);
+    });
+
+    testWidgets('l’étoile choisit la page d’accueil', (tester) async {
+      final container = await openCarousel(tester);
+
+      await tapKey(tester, 'home-matches');
+
+      expect(container.read(settingsProvider).carousel.home, 'matches');
+      final row = tester.widget<CarouselPageRow>(
+        find.widgetWithText(CarouselPageRow, 'Journée'),
       );
-      expect(off.selected, isTrue);
+      expect(row.isHome, isTrue);
+    });
+
+    testWidgets('choisir la durée par page, ou l’arrêt', (tester) async {
+      final container = await openCarousel(tester);
+
+      await tapKey(tester, 'interval-30');
+      expect(container.read(settingsProvider).carousel.intervalSeconds, 30);
+
+      // Des pastilles côte à côte, pas une par ligne.
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('interval-8'))).dy,
+        tester.getTopLeft(find.byKey(const ValueKey('interval-12'))).dy,
+      );
+
+      await tapKey(tester, 'interval-0');
+      expect(container.read(settingsProvider).carousel.interval, isNull);
+      expect(find.text('Arrêt'), findsOneWidget);
     });
 
     for (final (name, size) in [
@@ -247,11 +321,12 @@ void main() {
         await openCarousel(tester, size: size);
 
         expect(tester.takeException(), isNull);
-        final page = tester.getRect(find.byType(CarouselSettingsPage));
-        for (final element in find.byType(LiveLockChoice).evaluate()) {
-          final rect = tester.getRect(find.byWidget(element.widget));
-          expect(page.contains(rect.bottomRight), isTrue);
-        }
+        await tester.drag(
+          find.byType(Scrollable).first,
+          const Offset(0, -3000),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
       });
     }
   });

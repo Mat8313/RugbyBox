@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rugby_box/core/data/competitions.dart';
+import 'package:rugby_box/features/settings/domain/carousel_settings.dart';
 import 'package:rugby_box/features/settings/domain/settings.dart';
 
 void main() {
@@ -93,5 +94,17 @@ void main() {
       expect(a.hashCode, const Settings(liveLock: LiveLock.off).hashCode);
       expect(a.toString(), contains('liveLock: LiveLock.off'));
     });
+  });
+
+  test('le carrousel compte dans l’égalité, copyWith et toString', () {
+    const carousel = CarouselSettings(intervalSeconds: 30);
+    const settings = Settings(carousel: carousel);
+
+    expect(const Settings().carousel, const CarouselSettings());
+    expect(settings, isNot(const Settings()));
+    expect(settings.hashCode, isNot(const Settings().hashCode));
+    expect(const Settings().copyWith(carousel: carousel), settings);
+    expect(settings.copyWith().carousel, carousel);
+    expect(settings.toString(), contains('intervalSeconds: 30'));
   });
 }

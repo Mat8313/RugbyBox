@@ -24,20 +24,30 @@ List<Competition> standingsCompetitions(
   ];
 }
 
-/// Les lignes à afficher : tout un classement unique ; pour des poules,
-/// celle du favori, sinon celle de la France, sinon la première.
-List<StandingRow> visibleStandingRows(
+/// Le classement découpé en groupes à montrer l'un après l'autre : tout
+/// un classement unique ; pour des poules, chaque poule, en commençant par
+/// celle du favori, sinon celle de la France, sinon la première. Les
+/// autres suivent dans l'ordre.
+List<List<StandingRow>> standingGroups(
   List<StandingRow> rows,
   String favoriteId,
 ) {
-  if (rows.isEmpty || rows.first.group == null) return rows;
+  if (rows.isEmpty) return const [];
+  if (rows.first.group == null) return [rows];
 
+  final names = <String?>[];
+  for (final row in rows) {
+    if (!names.contains(row.group)) names.add(row.group);
+  }
   String? groupOf(String teamId) =>
       rows.where((row) => row.team.id == teamId).firstOrNull?.group;
-  final group =
-      groupOf(favoriteId) ?? groupOf(franceTeamId) ?? rows.first.group;
+  final first = groupOf(favoriteId) ?? groupOf(franceTeamId) ?? names.first;
+
   return [
-    for (final row in rows)
-      if (row.group == group) row,
+    for (final name in [first, ...names.where((n) => n != first)])
+      [
+        for (final row in rows)
+          if (row.group == name) row,
+      ],
   ];
 }

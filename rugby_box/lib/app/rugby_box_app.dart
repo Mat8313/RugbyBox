@@ -15,12 +15,14 @@ import '../features/favorite/presentation/favorite_providers.dart';
 import '../features/fixtures/presentation/matches_screen.dart';
 import '../features/multiplex/presentation/multiplex_page.dart';
 import '../features/onboarding/presentation/onboarding_page.dart';
+import '../features/settings/domain/carousel_settings.dart';
 import '../features/settings/domain/settings.dart';
 import '../features/settings/presentation/settings_notifier.dart';
 import '../features/settings/presentation/settings_page.dart';
 import '../features/standings/presentation/standings_notifier.dart';
 import '../features/standings/presentation/standings_screen.dart';
 import '../features/wifi/presentation/wifi_setup_page.dart';
+import 'carousel_pages.dart';
 import 'day_night.dart';
 import 'home_carousel.dart';
 import 'live_lock.dart';
@@ -152,17 +154,14 @@ class _Home extends ConsumerWidget {
       return const Scaffold(body: OnboardingPage());
     }
 
-    final hasMultiplex = ref.watch(
-      multiplexProvider.select((matches) => matches.isNotEmpty),
-    );
-    final standings = ref.watch(standingsCompetitionsProvider);
-    // Index dans la liste ci-dessous : favori, [Multiplex], Journée…
-    final lockedIndex = switch (ref.watch(lockedPageProvider)) {
-      null => null,
-      HomePage.favorite => 0,
-      HomePage.multiplex => 1,
-      HomePage.matches => hasMultiplex ? 2 : 1,
+    final pages = ref.watch(carouselPagesProvider);
+    final carousel = ref.watch(settingsProvider.select((s) => s.carousel));
+    final competitions = {
+      for (final competition in ref.watch(standingsCompetitionsProvider))
+        CarouselPageIds.standings(competition.id): competition,
     };
+    // Une poule par durée de page ; 12 s si la rotation est arrêtée.
+    final poolInterval = carousel.interval ?? const Duration(seconds: 12);
     final wifi = ref.watch(wifiStateProvider).value ?? WifiState.unknown;
     // Sans réseau, rien d'autre à montrer : d'abord connecter la box. Pas
     // d'appui long ici, les réglages attendront.
@@ -177,13 +176,24 @@ class _Home extends ConsumerWidget {
         child: Stack(
           children: [
             HomeCarousel(
-              lockedIndex: lockedIndex,
+              interval: carousel.interval,
+              homeIndex: carouselHomeIndex(pages, carousel),
+              slots: ref.watch(carouselSlotsProvider),
+              lockedIndex: lockedPageIndex(
+                ref.watch(lockedPageProvider),
+                pages,
+              ),
               pages: [
-                const FavoritePage(),
-                if (hasMultiplex) const _MultiplexThemedPage(),
-                const _MatchesPage(),
-                for (final competition in standings)
-                  _StandingsPage(competition: competition),
+                for (final id in pages)
+                  switch (id) {
+                    CarouselPageIds.favorite => const FavoritePage(),
+                    CarouselPageIds.multiplex => const _MultiplexThemedPage(),
+                    CarouselPageIds.matches => const _MatchesPage(),
+                    _ => _StandingsPage(
+                      competition: competitions[id]!,
+                      poolInterval: poolInterval,
+                    ),
+                  },
               ],
             ),
             if (showMockTag)
@@ -224,9 +234,10 @@ class _MultiplexThemedPage extends StatelessWidget {
 
 /// Le classement d'une compétition. Le Top 14 garde le titre court.
 class _StandingsPage extends StatelessWidget {
-  const _StandingsPage({required this.competition});
+  const _StandingsPage({required this.competition, required this.poolInterval});
 
   final Competition competition;
+  final Duration poolInterval;
 
   @override
   Widget build(BuildContext context) {
@@ -234,7 +245,10 @@ class _StandingsPage extends StatelessWidget {
       title: competition == top14
           ? 'Classement'
           : 'Classement · ${competition.name}',
-      child: StandingsScreen(competition: competition),
+      child: StandingsScreen(
+        competition: competition,
+        poolInterval: poolInterval,
+      ),
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,10 +23,20 @@ const maxSingleColumnRows = 8;
 ///
 /// Pendant les matchs de la compétition, le classement provisoire
 /// ([liveStandingsProvider]) remplace l'officiel.
+///
+/// Des poules tournent toutes seules, une toutes les [poolInterval] : celle
+/// du favori d'abord (voir [standingGroups]).
 class StandingsScreen extends ConsumerWidget {
-  const StandingsScreen({super.key, this.competition = top14});
+  const StandingsScreen({
+    super.key,
+    this.competition = top14,
+    this.poolInterval = const Duration(seconds: 12),
+  });
 
   final Competition competition;
+
+  /// Temps passé sur chaque poule.
+  final Duration poolInterval;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,15 +51,19 @@ class StandingsScreen extends ConsumerWidget {
       AsyncValue(value: []) => const CenteredMessage(
         'Classement pas encore publié.',
       ),
-      AsyncValue(:final value?) => _StandingsTable(
-        visibleStandingRows(
+      AsyncValue(:final value?) => _PoolRotation(
+        groups: standingGroups(
           live == null ? value : [for (final s in live) s.row],
           favoriteId,
         ),
-        live: live == null ? null : {for (final s in live) s.row.team.id: s},
-        competition: competition,
-        favoriteId: favoriteId,
-        accent: accent,
+        interval: poolInterval,
+        builder: (rows) => _StandingsTable(
+          rows,
+          live: live == null ? null : {for (final s in live) s.row.team.id: s},
+          competition: competition,
+          favoriteId: favoriteId,
+          accent: accent,
+        ),
       ),
       AsyncValue(:final error?) => CenteredMessage(
         error is Exception
@@ -59,6 +75,83 @@ class StandingsScreen extends ConsumerWidget {
         child: CircularProgressIndicator(color: BoxPalette.of(context).muted),
       ),
     };
+  }
+}
+
+/// Montre les groupes l'un après l'autre, un toutes les [interval], avec
+/// des points dessous. Un seul groupe : pas de rotation, pas de points.
+class _PoolRotation extends StatefulWidget {
+  const _PoolRotation({
+    required this.groups,
+    required this.interval,
+    required this.builder,
+  });
+
+  final List<List<StandingRow>> groups;
+  final Duration interval;
+  final Widget Function(List<StandingRow> rows) builder;
+
+  @override
+  State<_PoolRotation> createState() => _PoolRotationState();
+}
+
+class _PoolRotationState extends State<_PoolRotation> {
+  var _index = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(widget.interval, (_) {
+      if (widget.groups.length > 1) {
+        setState(() => _index = (_index + 1) % widget.groups.length);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.groups.length;
+    // Moins de poules qu'avant (classement rechargé) : on reste dedans.
+    final index = _index % count;
+    final table = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 400),
+      child: KeyedSubtree(
+        key: ValueKey(index),
+        child: widget.builder(widget.groups[index]),
+      ),
+    );
+    if (count == 1) return table;
+
+    final muted = BoxPalette.of(context).muted;
+    return Column(
+      children: [
+        Expanded(child: table),
+        const SizedBox(height: 6),
+        Row(
+          key: const ValueKey('pool-dots'),
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < count; i++)
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i == index ? muted : muted.withValues(alpha: 0.3),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
   }
 }
 

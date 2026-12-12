@@ -58,41 +58,76 @@ void main() {
     });
   });
 
-  group('visibleStandingRows', () {
-    test('un classement unique est montré en entier', () {
+  group('standingGroups', () {
+    List<List<String>> ids(List<List<StandingRow>> groups) => [
+      for (final group in groups) [for (final row in group) row.team.id],
+    ];
+
+    test('un classement unique : un seul groupe, en entier', () {
       final rows = [_row('a'), _row('b')];
 
-      expect(visibleStandingRows(rows, 'b'), rows);
+      expect(standingGroups(rows, 'b'), [rows]);
     });
 
-    test('des poules : celle du favori', () {
-      final rows = [
-        _row('a', group: 'Poule 1'),
-        _row('fav', group: 'Poule 2'),
-        _row('c', group: 'Poule 2', rank: 2),
-      ];
+    test(
+      'des poules : celle du favori d’abord, puis les autres dans l’ordre',
+      () {
+        final rows = [
+          _row('a', group: 'Poule 1'),
+          _row('b', group: 'Poule 2'),
+          _row('fav', group: 'Poule 3'),
+          _row('c', group: 'Poule 3', rank: 2),
+          _row('d', group: 'Poule 4'),
+        ];
 
-      expect(visibleStandingRows(rows, 'fav').map((r) => r.team.id), [
-        'fav',
-        'c',
-      ]);
-    });
+        expect(ids(standingGroups(rows, 'fav')), [
+          ['fav', 'c'],
+          ['a'],
+          ['b'],
+          ['d'],
+        ]);
+      },
+    );
 
-    test('sans le favori : la poule de la France', () {
+    test('sans le favori : la poule de la France d’abord', () {
       // '9' : l'id ESPN du XV de France.
       final rows = [_row('a', group: 'Poule A'), _row('9', group: 'Poule B')];
 
-      expect(visibleStandingRows(rows, 'fav').single.team.id, '9');
+      expect(ids(standingGroups(rows, 'fav')), [
+        ['9'],
+        ['a'],
+      ]);
     });
 
-    test('ni l’un ni l’autre : la première poule', () {
-      final rows = [_row('a', group: 'Poule 1'), _row('b', group: 'Poule 2')];
+    test('ni l’un ni l’autre : l’ordre des poules', () {
+      final rows = [
+        _row('a', group: 'Poule 1'),
+        _row('b', group: 'Poule 2'),
+        _row('c', group: 'Poule 1', rank: 2),
+      ];
 
-      expect(visibleStandingRows(rows, 'fav').single.team.id, 'a');
+      expect(ids(standingGroups(rows, 'fav')), [
+        ['a', 'c'],
+        ['b'],
+      ]);
+    });
+
+    test('chaque poule une seule fois, même avec plusieurs équipes', () {
+      final groups = standingGroups([
+        _row('a', group: 'Poule 1'),
+        _row('b', group: 'Poule 1'),
+        _row('c', group: 'Poule 2'),
+        _row('d', group: 'Poule 2'),
+      ], 'x');
+
+      expect(groups.map((g) => g.map((r) => r.team.id)), [
+        ['a', 'b'],
+        ['c', 'd'],
+      ]);
     });
 
     test('rien à montrer sans ligne', () {
-      expect(visibleStandingRows(const [], 'fav'), isEmpty);
+      expect(standingGroups(const [], 'fav'), isEmpty);
     });
   });
 }

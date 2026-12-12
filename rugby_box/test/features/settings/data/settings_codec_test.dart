@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/features/settings/data/settings_codec.dart';
+import 'package:rugby_box/features/settings/domain/carousel_settings.dart';
 import 'package:rugby_box/features/settings/domain/settings.dart';
 
 void main() {
@@ -21,6 +22,12 @@ void main() {
         'followedCompetitionIds': defaultFollowedCompetitionIds.toList(),
         'setupDone': true,
         'liveLock': 'favoriteFirst',
+        'carousel': {
+          'intervalSeconds': 12,
+          'order': <String>[],
+          'hidden': <String>[],
+          'home': 'favorite',
+        },
       });
     });
   });
@@ -113,6 +120,79 @@ void main() {
           reason: '$value',
         );
       }
+    });
+  });
+
+  group('carrousel', () {
+    const carousel = CarouselSettings(
+      intervalSeconds: 30,
+      order: ['matches', 'favorite', 'standings:270559'],
+      hidden: {'multiplex'},
+      home: 'matches',
+    );
+
+    test('aller-retour', () {
+      const settings = Settings(carousel: carousel);
+
+      expect(settingsFromJson(settingsToJson(settings)), settings);
+    });
+
+    test('absent ou pas un objet : réglages par défaut', () {
+      for (final value in [null, 'vite', 3]) {
+        expect(
+          settingsFromJson({'carousel': value}).carousel,
+          const CarouselSettings(),
+          reason: '$value',
+        );
+      }
+    });
+
+    test('chaque champ abîmé reprend sa valeur par défaut, seul', () {
+      final read = settingsFromJson({
+        'carousel': {
+          'intervalSeconds': 'vite',
+          'order': ['matches', 3, null, 'favorite'],
+          'hidden': 'multiplex',
+          'home': 7,
+        },
+      }).carousel;
+
+      expect(read.intervalSeconds, 12);
+      expect(read.order, ['matches', 'favorite']);
+      expect(read.hidden, isEmpty);
+      expect(read.home, 'favorite');
+    });
+
+    test('une durée qui n’est pas proposée : 12 s', () {
+      for (final seconds in [7, -1, 1000]) {
+        expect(
+          settingsFromJson({
+            'carousel': {'intervalSeconds': seconds},
+          }).carousel.intervalSeconds,
+          12,
+          reason: '$seconds',
+        );
+      }
+    });
+
+    test('l’arrêt (0 s) est gardé', () {
+      expect(
+        settingsFromJson({
+          'carousel': {'intervalSeconds': 0},
+        }).carousel.interval,
+        isNull,
+      );
+    });
+
+    test('garde les pages masquées lisibles', () {
+      expect(
+        settingsFromJson({
+          'carousel': {
+            'hidden': ['multiplex', 2, 'standings:1'],
+          },
+        }).carousel.hidden,
+        {'multiplex', 'standings:1'},
+      );
     });
   });
 }

@@ -1,4 +1,5 @@
 import '../../../core/data/competitions.dart';
+import 'carousel_settings.dart';
 
 /// Sens dans lequel la box est posée.
 enum ScreenOrientation { landscape, portrait }
@@ -25,6 +26,7 @@ class Settings {
     this.followedCompetitionIds = defaultFollowedCompetitionIds,
     this.setupDone = true,
     this.liveLock = LiveLock.favoriteFirst,
+    this.carousel = const CarouselSettings(),
   });
 
   /// RC Toulon : l'équipe de départ, avant tout réglage.
@@ -48,12 +50,16 @@ class Settings {
   /// Ce que le carrousel garde à l'écran pendant un match en direct.
   final LiveLock liveLock;
 
+  /// Les pages du carrousel, leur ordre, leur durée, la page d'accueil.
+  final CarouselSettings carousel;
+
   Settings copyWith({
     String? favoriteTeamId,
     ScreenOrientation? orientation,
     Set<String>? followedCompetitionIds,
     bool? setupDone,
     LiveLock? liveLock,
+    CarouselSettings? carousel,
   }) => Settings(
     favoriteTeamId: favoriteTeamId ?? this.favoriteTeamId,
     orientation: orientation ?? this.orientation,
@@ -61,6 +67,7 @@ class Settings {
         followedCompetitionIds ?? this.followedCompetitionIds,
     setupDone: setupDone ?? this.setupDone,
     liveLock: liveLock ?? this.liveLock,
+    carousel: carousel ?? this.carousel,
   );
 
   @override
@@ -71,7 +78,8 @@ class Settings {
       other.followedCompetitionIds.length == followedCompetitionIds.length &&
       other.followedCompetitionIds.containsAll(followedCompetitionIds) &&
       other.setupDone == setupDone &&
-      other.liveLock == liveLock;
+      other.liveLock == liveLock &&
+      other.carousel == carousel;
 
   @override
   int get hashCode => Object.hash(
@@ -80,11 +88,12 @@ class Settings {
     Object.hashAllUnordered(followedCompetitionIds),
     setupDone,
     liveLock,
+    carousel,
   );
 
   @override
   String toString() =>
       'Settings(favoriteTeamId: $favoriteTeamId, orientation: $orientation, '
       'followedCompetitionIds: $followedCompetitionIds, '
-      'setupDone: $setupDone, liveLock: $liveLock)';
+      'setupDone: $setupDone, liveLock: $liveLock, carousel: $carousel)';
 }

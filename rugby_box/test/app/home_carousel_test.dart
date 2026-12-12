@@ -6,11 +6,18 @@ const _interval = Duration(seconds: 12);
 const _resume = Duration(seconds: 30);
 const _margin = Duration(seconds: 5);
 
-Widget _carousel({int? lockedIndex}) => MaterialApp(
+Widget _carousel({
+  int? lockedIndex,
+  Duration? interval = _interval,
+  List<int>? slots,
+  int homeIndex = 0,
+}) => MaterialApp(
   home: HomeCarousel(
-    interval: _interval,
+    interval: interval,
     resumeLockAfter: _resume,
     lockedIndex: lockedIndex,
+    slots: slots,
+    homeIndex: homeIndex,
     pages: [for (var i = 0; i < 3; i++) Center(child: Text('Page $i'))],
   ),
 );
@@ -84,5 +91,60 @@ void main() {
 
     await _wait(tester, _interval);
     expect(_shown(tester), 'Page 2');
+  });
+
+  group('personnalisation', () {
+    testWidgets('une page de 3 créneaux reste 3 fois plus longtemps', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_carousel(slots: [3, 1, 1]));
+
+      await _wait(tester, _interval * 2 + _margin);
+      expect(_shown(tester), 'Page 0');
+
+      await _wait(tester, _interval - _margin);
+      expect(_shown(tester), 'Page 1');
+
+      await _wait(tester, _interval);
+      expect(_shown(tester), 'Page 2');
+    });
+
+    testWidgets('commence sur la page d’accueil', (tester) async {
+      await tester.pumpWidget(_carousel(homeIndex: 2));
+      await tester.pumpAndSettle();
+
+      expect(_shown(tester), 'Page 2');
+    });
+
+    testWidgets('rotation arrêtée : la page ne bouge plus', (tester) async {
+      await tester.pumpWidget(_carousel(interval: null));
+
+      await _wait(tester, _interval * 10);
+      expect(_shown(tester), 'Page 0');
+    });
+
+    testWidgets('rotation arrêtée : revient à l’accueil sans toucher', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_carousel(interval: null, homeIndex: 1));
+      await tester.pumpAndSettle();
+      expect(_shown(tester), 'Page 1');
+
+      await tester.fling(find.text('Page 1'), const Offset(-400, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(_shown(tester), 'Page 2');
+
+      await _wait(tester, _resume + _margin);
+      expect(_shown(tester), 'Page 1');
+    });
+
+    testWidgets('le verrou du direct passe avant l’accueil', (tester) async {
+      await tester.pumpWidget(
+        _carousel(interval: null, homeIndex: 1, lockedIndex: 2),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_shown(tester), 'Page 2');
+    });
   });
 }

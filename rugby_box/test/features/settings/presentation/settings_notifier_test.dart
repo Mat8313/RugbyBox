@@ -6,6 +6,7 @@ import 'package:rugby_box/core/network/wifi_forget.dart';
 import 'package:rugby_box/core/storage/json_store.dart';
 import 'package:rugby_box/core/storage/storage_providers.dart';
 import 'package:rugby_box/features/favorite/presentation/favorite_providers.dart';
+import 'package:rugby_box/features/settings/domain/carousel_settings.dart';
 import 'package:rugby_box/features/settings/domain/settings.dart';
 import 'package:rugby_box/features/settings/presentation/settings_notifier.dart';
 
@@ -127,6 +128,16 @@ void main() {
       expect(
         await loadSettings(store),
         const Settings(favoriteTeamId: '25922', liveLock: LiveLock.off),
+      );
+    });
+
+    test('change le carrousel et l’enregistre', () async {
+      const carousel = CarouselSettings(intervalSeconds: 0, home: 'matches');
+      await container.read(settingsProvider.notifier).setCarousel(carousel);
+
+      expect(
+        await loadSettings(store),
+        const Settings(favoriteTeamId: '25922', carousel: carousel),
       );
     });
 

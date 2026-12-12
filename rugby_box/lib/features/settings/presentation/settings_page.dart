@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/carousel_pages.dart';
 import '../../../core/data/competitions.dart';
 import '../../../core/data/espn/espn_team_names.dart';
 import '../../../core/domain/competition.dart';
@@ -8,6 +9,7 @@ import '../../../core/domain/team.dart';
 import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/club_badge.dart';
 import '../../../core/ui/club_colors.dart';
+import '../domain/carousel_settings.dart';
 import '../domain/settings.dart';
 import 'settings_notifier.dart';
 
@@ -694,28 +696,30 @@ class CarouselSettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = BoxPalette.of(context);
     final lock = ref.watch(settingsProvider.select((s) => s.liveLock));
+    final carousel = ref.watch(settingsProvider.select((s) => s.carousel));
+    final all = ref.watch(allCarouselPagesProvider);
     final notifier = ref.read(settingsProvider.notifier);
+    // Toutes les pages possibles, dans l'ordre choisi, masquées comprises.
+    final pages = arrangeCarousel(all, carousel.copyWith(hidden: const {}));
 
     return Scaffold(
       backgroundColor: palette.background,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 10, 18, 14),
+          padding: const EdgeInsets.fromLTRB(10, 10, 18, 0),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final isLandscape = constraints.maxWidth > constraints.maxHeight;
               final tiles = [
                 for (final (value, title, detail, icon) in _choices)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(3),
-                      child: LiveLockChoice(
-                        title: title,
-                        detail: detail,
-                        icon: icon,
-                        selected: value == lock,
-                        onTap: () => notifier.setLiveLock(value),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: LiveLockChoice(
+                      title: title,
+                      detail: detail,
+                      icon: icon,
+                      selected: value == lock,
+                      onTap: () => notifier.setLiveLock(value),
                     ),
                   ),
               ];
@@ -744,29 +748,255 @@ class CarouselSettingsPage extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  _SectionTitle('Pendant un match en direct', palette: palette),
                   Expanded(
-                    child: isLandscape
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: tiles,
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: tiles,
+                    // Une dizaine de lignes : tout construit d'un coup.
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _SectionTitle('Pages', palette: palette),
+                          for (final (i, id) in pages.indexed)
+                            CarouselPageRow(
+                              id: id,
+                              label: _pageLabel(id),
+                              visible: !carousel.hidden.contains(id),
+                              canHide: carousel.canHide(all, id),
+                              isHome: carousel.home == id,
+                              isFirst: i == 0,
+                              isLast: i == pages.length - 1,
+                              onVisible: (visible) => notifier.setCarousel(
+                                carousel.withVisible(all, id, visible: visible),
+                              ),
+                              onMove: (delta) => notifier.setCarousel(
+                                carousel.moved(all, id, delta),
+                              ),
+                              onHome: () => notifier.setCarousel(
+                                carousel.copyWith(home: id),
+                              ),
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 6, 0, 16),
+                            child: Text(
+                              '★ : la page du démarrage. Le Multiplex ne paraît '
+                              'que pendant les matchs ; un classement, quand sa '
+                              'compétition joue bientôt.',
+                              style: TextStyle(
+                                color: palette.muted,
+                                fontSize: 13,
+                              ),
+                            ),
                           ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 0, 0),
-                    child: Text(
-                      'Les pages se font toujours glisser au doigt ; la page '
-                      'gardée revient au bout de 30 secondes.',
-                      style: TextStyle(color: palette.muted, fontSize: 13),
+                          _SectionTitle('Durée par page', palette: palette),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final seconds in carouselIntervalChoices)
+                                _IntervalChip(
+                                  key: ValueKey('interval-$seconds'),
+                                  label: switch (seconds) {
+                                    0 => 'Arrêt',
+                                    60 => '1 min',
+                                    _ => '$seconds s',
+                                  },
+                                  selected: carousel.intervalSeconds == seconds,
+                                  onTap: () => notifier.setCarousel(
+                                    carousel.copyWith(intervalSeconds: seconds),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 8, 0, 16),
+                            child: Text(
+                              'À l’arrêt, la page d’accueil revient au bout de 30 '
+                              'secondes sans toucher l’écran.',
+                              style: TextStyle(
+                                color: palette.muted,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          _SectionTitle(
+                            'Pendant un match en direct',
+                            palette: palette,
+                          ),
+                          if (isLandscape)
+                            IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (final tile in tiles)
+                                    Expanded(child: tile),
+                                ],
+                              ),
+                            )
+                          else
+                            ...tiles,
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 8, 0, 0),
+                            child: Text(
+                              'Les pages se font toujours glisser au doigt ; la '
+                              'page gardée revient au bout de 30 secondes.',
+                              style: TextStyle(
+                                color: palette.muted,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Le nom d'une page pour les réglages.
+  static String _pageLabel(String id) => switch (id) {
+    CarouselPageIds.favorite => 'Mon équipe',
+    CarouselPageIds.multiplex => 'Multiplex',
+    CarouselPageIds.matches => 'Journée',
+    _ => 'Classement · ${competitionById(id.split(':').last)?.name ?? id}',
+  };
+}
+
+/// Une page dans les réglages du carrousel : monter, descendre, le nom,
+/// l'étoile de la page d'accueil et l'interrupteur affichée / masquée.
+class CarouselPageRow extends StatelessWidget {
+  const CarouselPageRow({
+    super.key,
+    required this.id,
+    required this.label,
+    required this.visible,
+    required this.canHide,
+    required this.isHome,
+    required this.isFirst,
+    required this.isLast,
+    required this.onVisible,
+    required this.onMove,
+    required this.onHome,
+  });
+
+  final String id;
+  final String label;
+  final bool visible;
+
+  /// Faux pour la dernière page affichée : son interrupteur est grisé.
+  final bool canHide;
+  final bool isHome;
+  final bool isFirst;
+  final bool isLast;
+  final ValueChanged<bool> onVisible;
+  final ValueChanged<int> onMove;
+  final VoidCallback onHome;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    final accent = Theme.of(context).colorScheme.primary;
+
+    return Container(
+      height: 52,
+      margin: const EdgeInsets.only(bottom: 4),
+      decoration: BoxDecoration(
+        color: palette.tile,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            key: ValueKey('up-$id'),
+            tooltip: 'Monter',
+            color: palette.foreground,
+            onPressed: isFirst ? null : () => onMove(-1),
+            icon: const Icon(Icons.keyboard_arrow_up_rounded),
+          ),
+          IconButton(
+            key: ValueKey('down-$id'),
+            tooltip: 'Descendre',
+            color: palette.foreground,
+            onPressed: isLast ? null : () => onMove(1),
+            icon: const Icon(Icons.keyboard_arrow_down_rounded),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: visible ? palette.foreground : palette.muted,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          IconButton(
+            key: ValueKey('home-$id'),
+            tooltip: 'Page d’accueil',
+            color: isHome ? accent : palette.muted,
+            onPressed: onHome,
+            icon: Icon(
+              isHome ? Icons.star_rounded : Icons.star_outline_rounded,
+            ),
+          ),
+          Switch(
+            key: ValueKey('visible-$id'),
+            value: visible,
+            onChanged: visible && !canHide ? null : onVisible,
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
+    );
+  }
+}
+
+/// Une durée proposée : pleine à la couleur principale quand elle est
+/// choisie.
+class _IntervalChip extends StatelessWidget {
+  const _IntervalChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    return Material(
+      color: selected ? Theme.of(context).colorScheme.primary : palette.tile,
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          height: 44,
+          constraints: const BoxConstraints(minWidth: 72),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          // `widthFactor: 1` : la largeur du texte, pas celle du Wrap.
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? Colors.white : palette.foreground,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
         ),
       ),
