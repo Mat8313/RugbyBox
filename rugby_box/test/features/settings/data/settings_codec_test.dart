@@ -20,6 +20,7 @@ void main() {
         'orientation': 'portrait',
         'followedCompetitionIds': defaultFollowedCompetitionIds.toList(),
         'setupDone': true,
+        'liveLock': 'favoriteFirst',
       });
     });
   });
@@ -89,6 +90,26 @@ void main() {
           settingsFromJson({'followedCompetitionIds': value})
               .followedCompetitionIds,
           defaultFollowedCompetitionIds,
+          reason: '$value',
+        );
+      }
+    });
+  });
+
+  group('page gardée en direct', () {
+    test('aller-retour', () {
+      const settings = Settings(liveLock: LiveLock.matches);
+      final json = settingsToJson(settings);
+
+      expect(json['liveLock'], 'matches');
+      expect(settingsFromJson(json), settings);
+    });
+
+    test('absent ou inconnu : le favori d’abord', () {
+      for (final value in [null, 'toujours', 3]) {
+        expect(
+          settingsFromJson({'liveLock': value}).liveLock,
+          LiveLock.favoriteFirst,
           reason: '$value',
         );
       }

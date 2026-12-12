@@ -79,4 +79,19 @@ void main() {
       expect(a.toString(), contains('270559'));
     });
   });
+
+  group('Settings, page gardée en direct', () {
+    test('par défaut : le favori d’abord', () {
+      expect(const Settings().liveLock, LiveLock.favoriteFirst);
+    });
+
+    test('compte dans l’égalité et dans copyWith', () {
+      const a = Settings(liveLock: LiveLock.off);
+      expect(a, isNot(const Settings()));
+      expect(a.copyWith(), a);
+      expect(const Settings().copyWith(liveLock: LiveLock.off), a);
+      expect(a.hashCode, const Settings(liveLock: LiveLock.off).hashCode);
+      expect(a.toString(), contains('liveLock: LiveLock.off'));
+    });
+  });
 }

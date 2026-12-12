@@ -121,6 +121,15 @@ void main() {
       );
     });
 
+    test('change la page gardée en direct et l’enregistre', () async {
+      await container.read(settingsProvider.notifier).setLiveLock(LiveLock.off);
+
+      expect(
+        await loadSettings(store),
+        const Settings(favoriteTeamId: '25922', liveLock: LiveLock.off),
+      );
+    });
+
     test('n’écrit pas sur la carte quand rien ne change', () async {
       await container.read(settingsProvider.notifier).setFavoriteTeam('25922');
 

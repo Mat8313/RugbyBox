@@ -43,6 +43,9 @@ class SettingsNotifier extends Notifier<Settings> {
   Future<void> setOrientation(ScreenOrientation orientation) =>
       _update(state.copyWith(orientation: orientation));
 
+  Future<void> setLiveLock(LiveLock lock) =>
+      _update(state.copyWith(liveLock: lock));
+
   /// Suit ou ne suit plus la compétition [id]. La dernière ne peut pas être
   /// retirée : une box sans compétition n'afficherait rien.
   Future<void> setCompetitionFollowed(String id, {required bool followed}) {

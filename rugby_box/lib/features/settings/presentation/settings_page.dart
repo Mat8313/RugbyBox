@@ -83,23 +83,11 @@ class SettingsPage extends ConsumerWidget {
                     onChanged: notifier.setOrientation,
                   ),
                   const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _WideButton(
-                          label:
-                              'Compétitions suivies · '
-                              '${settings.followedCompetitionIds.length}',
-                          icon: Icons.chevron_right_rounded,
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const CompetitionsPage(),
-                            ),
-                          ),
-                        ),
-                      ),
-                      _ResetButton(onConfirmed: notifier.factoryReset),
-                    ],
+                  ..._bottomButtons(
+                    context,
+                    isLandscape: isLandscape,
+                    competitions: settings.followedCompetitionIds.length,
+                    onReset: notifier.factoryReset,
                   ),
                 ],
               );
@@ -316,6 +304,45 @@ class OrientationChoice extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Les boutons du bas : les deux sous-pages et la remise à zéro. Une seule
+/// ligne en paysage ; deux en portrait, où la largeur manque et la hauteur
+/// ne manque pas.
+List<Widget> _bottomButtons(
+  BuildContext context, {
+  required bool isLandscape,
+  required int competitions,
+  required Future<void> Function() onReset,
+}) {
+  void open(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
+  final competitionsButton = Expanded(
+    child: _WideButton(
+      label: 'Compétitions suivies · $competitions',
+      icon: Icons.chevron_right_rounded,
+      onTap: () => open(const CompetitionsPage()),
+    ),
+  );
+  final carouselButton = Expanded(
+    child: _WideButton(
+      label: 'Carrousel',
+      icon: Icons.chevron_right_rounded,
+      onTap: () => open(const CarouselSettingsPage()),
+    ),
+  );
+  final reset = _ResetButton(onConfirmed: onReset);
+
+  if (isLandscape) {
+    return [
+      Row(children: [competitionsButton, carouselButton, reset]),
+    ];
+  }
+  return [
+    Row(children: [competitionsButton]),
+    Row(children: [carouselButton, reset]),
+  ];
 }
 
 /// Un bouton de toute la largeur, au style des choix de la page.
@@ -628,6 +655,186 @@ class CompetitionChoice extends StatelessWidget {
                 color: followed ? primary : palette.muted,
               ),
               const SizedBox(width: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Les réglages du carrousel : pour l'instant, la page qu'il garde à
+/// l'écran pendant un match en direct. Trois choix côte à côte en paysage,
+/// empilés en portrait ; un appui s'applique tout de suite.
+class CarouselSettingsPage extends ConsumerWidget {
+  const CarouselSettingsPage({super.key});
+
+  static const _choices = [
+    (
+      LiveLock.favoriteFirst,
+      'Mon équipe d’abord',
+      'Sa page si elle joue, sinon le Multiplex ou les matchs du jour.',
+      Icons.shield_rounded,
+    ),
+    (
+      LiveLock.matches,
+      'Les matchs',
+      'Le Multiplex ou les matchs du jour, même si mon équipe joue.',
+      Icons.view_agenda_rounded,
+    ),
+    (
+      LiveLock.off,
+      'Ne rien garder',
+      'Les pages continuent de défiler pendant les matchs.',
+      Icons.autorenew_rounded,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = BoxPalette.of(context);
+    final lock = ref.watch(settingsProvider.select((s) => s.liveLock));
+    final notifier = ref.read(settingsProvider.notifier);
+
+    return Scaffold(
+      backgroundColor: palette.background,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 10, 18, 14),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isLandscape = constraints.maxWidth > constraints.maxHeight;
+              final tiles = [
+                for (final (value, title, detail, icon) in _choices)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: LiveLockChoice(
+                        title: title,
+                        detail: detail,
+                        icon: icon,
+                        selected: value == lock,
+                        onTap: () => notifier.setLiveLock(value),
+                      ),
+                    ),
+                  ),
+              ];
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Retour',
+                        iconSize: 30,
+                        color: palette.foreground,
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          'Carrousel',
+                          style: TextStyle(
+                            color: palette.foreground,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  _SectionTitle('Pendant un match en direct', palette: palette),
+                  Expanded(
+                    child: isLandscape
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: tiles,
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: tiles,
+                          ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 0, 0),
+                    child: Text(
+                      'Les pages se font toujours glisser au doigt ; la page '
+                      'gardée revient au bout de 30 secondes.',
+                      style: TextStyle(color: palette.muted, fontSize: 13),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Un choix de [CarouselSettingsPage] : icône, titre et une phrase qui dit
+/// ce qui se passera. Choisi, il prend la couleur principale.
+class LiveLockChoice extends StatelessWidget {
+  const LiveLockChoice({
+    super.key,
+    required this.title,
+    required this.detail,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String title;
+  final String detail;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = BoxPalette.of(context);
+    final foreground = selected ? Colors.white : palette.foreground;
+    final secondary = selected ? Colors.white70 : palette.muted;
+
+    return Material(
+      color: selected ? Theme.of(context).colorScheme.primary : palette.tile,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Icon(icon, color: foreground, size: 28),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: foreground,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      detail,
+                      style: TextStyle(
+                        color: secondary,
+                        fontSize: 13,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

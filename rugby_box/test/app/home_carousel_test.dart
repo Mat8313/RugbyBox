@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rugby_box/app/home_carousel.dart';
+
+const _interval = Duration(seconds: 12);
+const _resume = Duration(seconds: 30);
+const _margin = Duration(seconds: 5);
+
+Widget _carousel({int? lockedIndex}) => MaterialApp(
+  home: HomeCarousel(
+    interval: _interval,
+    resumeLockAfter: _resume,
+    lockedIndex: lockedIndex,
+    pages: [for (var i = 0; i < 3; i++) Center(child: Text('Page $i'))],
+  ),
+);
+
+/// La page affichée (celle qui occupe l'écran à la fin de l'animation).
+String _shown(WidgetTester tester) {
+  final texts = tester
+      .widgetList<Text>(find.textContaining('Page'))
+      .map((t) => t.data!)
+      .toSet();
+  expect(texts, hasLength(1), reason: 'une seule page à l’écran');
+  return texts.single;
+}
+
+Future<void> _wait(WidgetTester tester, Duration duration) async {
+  await tester.pump(duration);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('sans verrou, les pages défilent toutes seules', (tester) async {
+    await tester.pumpWidget(_carousel());
+    expect(_shown(tester), 'Page 0');
+
+    await _wait(tester, _interval);
+    expect(_shown(tester), 'Page 1');
+  });
+
+  testWidgets('un verrou va tout de suite sur sa page et y reste', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_carousel());
+    await tester.pumpWidget(_carousel(lockedIndex: 2));
+    await tester.pumpAndSettle();
+    expect(_shown(tester), 'Page 2');
+
+    await _wait(tester, _interval * 5);
+    expect(_shown(tester), 'Page 2');
+  });
+
+  testWidgets('verrouillé dès le départ : commence sur sa page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_carousel(lockedIndex: 1));
+    await tester.pumpAndSettle();
+    expect(_shown(tester), 'Page 1');
+  });
+
+  testWidgets('un glissement à la main est permis, puis le verrou revient', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_carousel(lockedIndex: 1));
+    await tester.pumpAndSettle();
+
+    await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(_shown(tester), 'Page 2');
+
+    // Le compte à rebours part quand la page change, au milieu du geste.
+    await _wait(tester, _resume - _margin);
+    expect(_shown(tester), 'Page 2', reason: 'pas avant le délai');
+
+    await _wait(tester, _margin);
+    expect(_shown(tester), 'Page 1');
+  });
+
+  testWidgets('le verrou levé, le défilement reprend', (tester) async {
+    await tester.pumpWidget(_carousel(lockedIndex: 1));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_carousel());
+
+    await _wait(tester, _interval);
+    expect(_shown(tester), 'Page 2');
+  });
+}

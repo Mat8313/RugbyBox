@@ -23,6 +23,7 @@ import '../features/standings/presentation/standings_screen.dart';
 import '../features/wifi/presentation/wifi_setup_page.dart';
 import 'day_night.dart';
 import 'home_carousel.dart';
+import 'live_lock.dart';
 import 'screen_power.dart';
 import 'splash.dart';
 import 'splash_page.dart';
@@ -155,6 +156,13 @@ class _Home extends ConsumerWidget {
       multiplexProvider.select((matches) => matches.isNotEmpty),
     );
     final standings = ref.watch(standingsCompetitionsProvider);
+    // Index dans la liste ci-dessous : favori, [Multiplex], Journée…
+    final lockedIndex = switch (ref.watch(lockedPageProvider)) {
+      null => null,
+      HomePage.favorite => 0,
+      HomePage.multiplex => 1,
+      HomePage.matches => hasMultiplex ? 2 : 1,
+    };
     final wifi = ref.watch(wifiStateProvider).value ?? WifiState.unknown;
     // Sans réseau, rien d'autre à montrer : d'abord connecter la box. Pas
     // d'appui long ici, les réglages attendront.
@@ -169,6 +177,7 @@ class _Home extends ConsumerWidget {
         child: Stack(
           children: [
             HomeCarousel(
+              lockedIndex: lockedIndex,
               pages: [
                 const FavoritePage(),
                 if (hasMultiplex) const _MultiplexThemedPage(),

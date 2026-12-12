@@ -9,6 +9,7 @@ Map<String, Object> settingsToJson(Settings settings) => {
   'orientation': settings.orientation.name,
   'followedCompetitionIds': settings.followedCompetitionIds.toList(),
   'setupDone': settings.setupDone,
+  'liveLock': settings.liveLock.name,
 };
 
 /// Les réglages lus dans [json], champ par champ : un champ absent, abîmé
@@ -47,5 +48,7 @@ Settings settingsFromJson(Object? json) {
         : followed,
     // Seul un `false` explicite relance le parcours.
     setupDone: setupDone != false,
+    liveLock:
+        LiveLock.values.asNameMap()[json['liveLock']] ?? LiveLock.favoriteFirst,
   );
 }

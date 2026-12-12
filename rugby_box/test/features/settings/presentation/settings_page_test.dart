@@ -202,6 +202,60 @@ void main() {
     }
   });
 
+  group('CarouselSettingsPage', () {
+    Future<ProviderContainer> openCarousel(
+      WidgetTester tester, {
+      Size size = const Size(853, 480),
+    }) async {
+      final container = await _pumpPage(tester, size: size);
+      await tester.tap(find.text('Carrousel'));
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    testWidgets('s’ouvre depuis les réglages, le favori d’abord choisi', (
+      tester,
+    ) async {
+      await openCarousel(tester);
+
+      expect(find.byType(CarouselSettingsPage), findsOneWidget);
+      expect(find.byType(LiveLockChoice), findsNWidgets(3));
+      final favorite = tester.widget<LiveLockChoice>(
+        find.widgetWithText(LiveLockChoice, 'Mon équipe d’abord'),
+      );
+      expect(favorite.selected, isTrue);
+    });
+
+    testWidgets('un appui change la page gardée en direct', (tester) async {
+      final container = await openCarousel(tester);
+
+      await tester.tap(find.widgetWithText(LiveLockChoice, 'Ne rien garder'));
+      await tester.pump();
+
+      expect(container.read(settingsProvider).liveLock, LiveLock.off);
+      final off = tester.widget<LiveLockChoice>(
+        find.widgetWithText(LiveLockChoice, 'Ne rien garder'),
+      );
+      expect(off.selected, isTrue);
+    });
+
+    for (final (name, size) in [
+      ('paysage', const Size(853, 480)),
+      ('portrait', const Size(480, 853)),
+    ]) {
+      testWidgets('tient dans l’écran en $name', (tester) async {
+        await openCarousel(tester, size: size);
+
+        expect(tester.takeException(), isNull);
+        final page = tester.getRect(find.byType(CarouselSettingsPage));
+        for (final element in find.byType(LiveLockChoice).evaluate()) {
+          final rect = tester.getRect(find.byWidget(element.widget));
+          expect(page.contains(rect.bottomRight), isTrue);
+        }
+      });
+    }
+  });
+
   group('RugbyBoxApp et les réglages', () {
     late _CountingWifiForget wifi;
 

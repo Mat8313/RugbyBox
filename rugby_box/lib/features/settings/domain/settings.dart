@@ -3,6 +3,18 @@ import '../../../core/data/competitions.dart';
 /// Sens dans lequel la box est posée.
 enum ScreenOrientation { landscape, portrait }
 
+/// La page que le carrousel garde à l'écran pendant un match en direct.
+enum LiveLock {
+  /// Celle du favori s'il joue, sinon le Multiplex, sinon la Journée.
+  favoriteFirst,
+
+  /// Le Multiplex, sinon la Journée, même si le favori joue.
+  matches,
+
+  /// Aucune : le carrousel tourne comme d'habitude.
+  off,
+}
+
 /// Les choix de la personne qui a reçu la box, gardés sur la carte SD.
 ///
 /// Immuable : on en fabrique un nouveau avec [copyWith].
@@ -12,6 +24,7 @@ class Settings {
     this.orientation = ScreenOrientation.landscape,
     this.followedCompetitionIds = defaultFollowedCompetitionIds,
     this.setupDone = true,
+    this.liveLock = LiveLock.favoriteFirst,
   });
 
   /// RC Toulon : l'équipe de départ, avant tout réglage.
@@ -32,17 +45,22 @@ class Settings {
   /// arrivent ainsi directement sur le carrousel.
   final bool setupDone;
 
+  /// Ce que le carrousel garde à l'écran pendant un match en direct.
+  final LiveLock liveLock;
+
   Settings copyWith({
     String? favoriteTeamId,
     ScreenOrientation? orientation,
     Set<String>? followedCompetitionIds,
     bool? setupDone,
+    LiveLock? liveLock,
   }) => Settings(
     favoriteTeamId: favoriteTeamId ?? this.favoriteTeamId,
     orientation: orientation ?? this.orientation,
     followedCompetitionIds:
         followedCompetitionIds ?? this.followedCompetitionIds,
     setupDone: setupDone ?? this.setupDone,
+    liveLock: liveLock ?? this.liveLock,
   );
 
   @override
@@ -52,7 +70,8 @@ class Settings {
       other.orientation == orientation &&
       other.followedCompetitionIds.length == followedCompetitionIds.length &&
       other.followedCompetitionIds.containsAll(followedCompetitionIds) &&
-      other.setupDone == setupDone;
+      other.setupDone == setupDone &&
+      other.liveLock == liveLock;
 
   @override
   int get hashCode => Object.hash(
@@ -60,11 +79,12 @@ class Settings {
     orientation,
     Object.hashAllUnordered(followedCompetitionIds),
     setupDone,
+    liveLock,
   );
 
   @override
   String toString() =>
       'Settings(favoriteTeamId: $favoriteTeamId, orientation: $orientation, '
       'followedCompetitionIds: $followedCompetitionIds, '
-      'setupDone: $setupDone)';
+      'setupDone: $setupDone, liveLock: $liveLock)';
 }
