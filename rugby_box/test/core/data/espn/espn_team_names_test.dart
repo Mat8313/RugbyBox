@@ -47,11 +47,45 @@ void main() {
     });
   });
 
+  group('espnForeignClubNames', () {
+    test('Couvre les clubs étrangers de la Champions Cup, de la Premiership '
+        'et de l’URC (vus chez ESPN le 12/12/2026)', () {
+      const ids = [
+        // Premiership.
+        '25898', '25899', '116227', '25900', '25901', '25903', '25906',
+        '25907', '25908', '25909',
+        // URC.
+        '25927', '25953', '25965', '25923', '25967', '25951', '25952',
+        '25924', '25958', '25925', '25968', '25966', '25961', '25962',
+        '25926', '167124',
+        // Challenge Cup.
+        '289460', '25955',
+      ];
+      expect(espnForeignClubNames.keys, containsAll(ids));
+    });
+
+    test('Leinster et Leicester ont chacun leur sigle', () {
+      expect(
+        espnForeignClubNames['25924']!.shortName,
+        isNot(espnForeignClubNames['25903']!.shortName),
+      );
+    });
+
+    test('Ne croise ni un club du Top 14 ni une sélection', () {
+      for (final id in espnForeignClubNames.keys) {
+        expect(espnTeamNames.containsKey(id), isFalse, reason: id);
+        expect(espnNationNames.containsKey(id), isFalse, reason: id);
+      }
+    });
+  });
+
   group('espnAllTeamLabels', () {
     test('Réunit clubs et sélections, sans sigle en doublon', () {
       expect(
         espnAllTeamLabels.length,
-        espnTeamNames.length + espnNationNames.length,
+        espnTeamNames.length +
+            espnForeignClubNames.length +
+            espnNationNames.length,
       );
       final shortNames = [
         for (final names in espnAllTeamLabels.values) names.shortName,

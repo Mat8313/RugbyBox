@@ -199,6 +199,9 @@ class _StandingsTable extends StatelessWidget {
               row,
               live: live?[row.team.id],
               highlightColor: row.team.id == favoriteId ? accent : null,
+              // Les zones ne valent que pour le Top 14 : les poules et les
+              // autres championnats ont leurs propres règles.
+              showZones: competition == top14,
             ),
           ),
       ],
@@ -257,7 +260,13 @@ class _Header extends StatelessWidget {
 
 /// Une ligne du classement : « ▌1 [pastille] RC Toulon  10  +45  47 ».
 class StandingTile extends StatelessWidget {
-  const StandingTile(this.row, {super.key, this.live, this.highlightColor});
+  const StandingTile(
+    this.row, {
+    super.key,
+    this.live,
+    this.highlightColor,
+    this.showZones = true,
+  });
 
   final StandingRow row;
 
@@ -267,11 +276,14 @@ class StandingTile extends StatelessWidget {
   /// Ligne du favori : fond teinté à ses couleurs. `null` pour les autres.
   final Color? highlightColor;
 
+  /// Barre de zone du Top 14 à gauche de la ligne.
+  final bool showZones;
+
   @override
   Widget build(BuildContext context) {
     final palette = BoxPalette.of(context);
     final difference = row.pointsDifference;
-    final zone = _zoneColor(row.rank);
+    final zone = showZones ? _zoneColor(row.rank) : null;
     final isFavorite = highlightColor != null;
 
     return Container(
@@ -285,6 +297,7 @@ class StandingTile extends StatelessWidget {
           // vraie barre plutôt qu'une bordure : une bordure d'un seul côté
           // sur un coin arrondi dessine un contour sur toute la ligne.
           Container(
+            key: ValueKey('zone-${row.team.id}'),
             width: 3,
             margin: const EdgeInsets.symmetric(vertical: 4),
             decoration: BoxDecoration(
@@ -317,8 +330,7 @@ class StandingTile extends StatelessWidget {
   }
 
   /// Zones du Top 14 : 1-2 en demi-finale, 3-6 en barrage, 13e en barrage
-  /// d'accession, 14e relégué. À déplacer dans `Competition` quand l'app
-  /// suivra d'autres compétitions.
+  /// d'accession, 14e relégué.
   static Color? _zoneColor(int rank) => switch (rank) {
     1 || 2 => AppColors.zoneSemiFinal,
     >= 3 && <= 6 => AppColors.zonePlayoff,

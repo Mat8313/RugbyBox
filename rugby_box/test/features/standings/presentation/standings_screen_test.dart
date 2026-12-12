@@ -5,9 +5,11 @@ import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/core/data/data_providers.dart';
 import 'package:rugby_box/core/data/espn/espn_data_source.dart';
 import 'package:rugby_box/core/data/espn/espn_dtos.dart';
+import 'package:rugby_box/core/domain/competition.dart';
 import 'package:rugby_box/core/domain/standing_row.dart';
 import 'package:rugby_box/core/domain/team.dart';
 import 'package:rugby_box/core/time/clock_sync.dart';
+import 'package:rugby_box/core/ui/app_colors.dart';
 import 'package:rugby_box/features/settings/domain/settings.dart';
 import 'package:rugby_box/features/settings/presentation/settings_notifier.dart';
 import 'package:rugby_box/features/standings/domain/live_standings.dart';
@@ -26,6 +28,20 @@ class _FixedStandings extends StandingsNotifier {
   @override
   Future<List<StandingRow>> build() async => _rows;
 }
+
+StandingRow _ranked(String id, int rank) => StandingRow(
+  team: Team(id: id, name: 'Club $id', shortName: id),
+  season: 2027,
+  rank: rank,
+  won: 0,
+  drawn: 0,
+  lost: 0,
+  pointsFor: 0,
+  pointsAgainst: 0,
+  tryBonus: 0,
+  losingBonus: 0,
+  points: 0,
+);
 
 /// Trois poules de deux ; Toulon (le favori par défaut) dans la Poule 2.
 List<StandingRow> _pools() => [
@@ -264,6 +280,57 @@ void main() {
       expect(find.text('Provisoire · en direct'), findsNothing);
       expect(find.byKey(const ValueKey('rank-up')), findsNothing);
       expect(find.byKey(const ValueKey('playing')), findsNothing);
+    });
+  });
+
+  group('barres de zone', () {
+    Future<void> pumpTable(
+      WidgetTester tester,
+      Competition competition,
+      List<StandingRow> rows,
+    ) async {
+      tester.view.physicalSize = const Size(853, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            standingsProvider(competition)
+                .overrideWith(() => _FixedStandings(competition, rows)),
+            liveStandingsProvider(competition).overrideWithValue(null),
+          ],
+          child: MaterialApp(
+            home: Scaffold(body: StandingsScreen(competition: competition)),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    Color? zoneOf(WidgetTester tester, String teamId) {
+      final bar = tester.widget<Container>(
+        find.byKey(ValueKey('zone-$teamId')),
+      );
+      return (bar.decoration! as BoxDecoration).color;
+    }
+
+    testWidgets('au Top 14 : demi-finale, barrage, relégation', (tester) async {
+      await pumpTable(tester, top14, [
+        for (var rank = 1; rank <= 14; rank++) _ranked('t$rank', rank),
+      ]);
+
+      expect(zoneOf(tester, 't1'), AppColors.zoneSemiFinal);
+      expect(zoneOf(tester, 't3'), AppColors.zonePlayoff);
+      expect(zoneOf(tester, 't8'), isNull);
+      expect(zoneOf(tester, 't13'), AppColors.zoneRelegationPlayoff);
+      expect(zoneOf(tester, 't14'), AppColors.zoneRelegation);
+    });
+
+    testWidgets('pas de zone dans une poule de coupe d’Europe', (tester) async {
+      await pumpTable(tester, competitionById('271937')!, _pools());
+
+      expect(zoneOf(tester, '25986'), isNull);
+      expect(zoneOf(tester, 'b2'), isNull);
     });
   });
 
