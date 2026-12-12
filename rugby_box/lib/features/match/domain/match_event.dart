@@ -37,3 +37,18 @@ class const MatchEvent({
   required final int homeScore,
   required final int awayScore,
 }) with _$MatchEvent;
+
+extension MatchEventTries on List<MatchEvent> {
+  /// Les essais de chaque équipe (un essai de pénalité compte).
+  ({int home, int away}) get tries {
+    final all = where(
+      (e) =>
+          e.kind == MatchEventKind.tryScored ||
+          e.kind == MatchEventKind.penaltyTry,
+    );
+    return (
+      home: all.where((e) => e.home).length,
+      away: all.where((e) => !e.home).length,
+    );
+  }
+}

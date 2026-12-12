@@ -9,13 +9,18 @@ import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/centered_message.dart';
 import '../../../core/ui/club_badge.dart';
 import '../../favorite/presentation/favorite_providers.dart';
+import '../domain/live_standings.dart';
 import '../domain/standings_pages.dart';
+import 'live_standings_provider.dart';
 import 'standings_notifier.dart';
 
 /// Au-delà, en paysage, le classement passe sur deux colonnes.
 const maxSingleColumnRows = 8;
 
 /// Le classement : rang, équipe, matchs joués, différence, points.
+///
+/// Pendant les matchs de la compétition, le classement provisoire
+/// ([liveStandingsProvider]) remplace l'officiel.
 class StandingsScreen extends ConsumerWidget {
   const StandingsScreen({super.key, this.competition = top14});
 
@@ -26,6 +31,7 @@ class StandingsScreen extends ConsumerWidget {
     final standings = ref.watch(standingsProvider(competition));
     final favoriteId = ref.watch(favoriteTeamIdProvider);
     final accent = ref.watch(favoriteAccentProvider) ?? AppColors.highlight;
+    final live = ref.watch(liveStandingsProvider(competition));
 
     // Même ordre que l'écran des matchs (pas de `.when`) : valeur d'abord,
     // même ancienne, puis erreur, puis roue.
@@ -34,7 +40,11 @@ class StandingsScreen extends ConsumerWidget {
         'Classement pas encore publié.',
       ),
       AsyncValue(:final value?) => _StandingsTable(
-        visibleStandingRows(value, favoriteId),
+        visibleStandingRows(
+          live == null ? value : [for (final s in live) s.row],
+          favoriteId,
+        ),
+        live: live == null ? null : {for (final s in live) s.row.team.id: s},
         competition: competition,
         favoriteId: favoriteId,
         accent: accent,
@@ -58,12 +68,16 @@ class StandingsScreen extends ConsumerWidget {
 class _StandingsTable extends StatelessWidget {
   const _StandingsTable(
     this.rows, {
+    required this.live,
     required this.competition,
     required this.favoriteId,
     required this.accent,
   });
 
   final List<StandingRow> rows;
+
+  /// Le classement provisoire par id d'équipe, `null` hors direct.
+  final Map<String, LiveStanding>? live;
   final Competition competition;
   final String favoriteId;
   final Color accent;
@@ -77,7 +91,10 @@ class _StandingsTable extends StatelessWidget {
         ? 'Saison ${season - 1}-${season % 100}'
         : 'Saison $season';
     final group = rows.first.group;
-    final seasonLabel = group == null ? seasons : '$group · $seasons';
+    // En direct, la saison ne dit rien d'utile : on dit plutôt que ce
+    // classement n'est pas encore le vrai.
+    final when = live == null ? seasons : 'Provisoire · en direct';
+    final seasonLabel = group == null ? when : '$group · $when';
 
     Widget column(List<StandingRow> part, String title) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -87,6 +104,7 @@ class _StandingsTable extends StatelessWidget {
           Expanded(
             child: StandingTile(
               row,
+              live: live?[row.team.id],
               highlightColor: row.team.id == favoriteId ? accent : null,
             ),
           ),
@@ -128,6 +146,7 @@ class _Header extends StatelessWidget {
       padding: const EdgeInsets.only(left: 3, bottom: 4),
       child: _RowLayout(
         rank: '',
+        trend: const SizedBox(),
         badge: const SizedBox(width: 24),
         team: title,
         played: 'J',
@@ -145,9 +164,12 @@ class _Header extends StatelessWidget {
 
 /// Une ligne du classement : « ▌1 [pastille] RC Toulon  10  +45  47 ».
 class StandingTile extends StatelessWidget {
-  const StandingTile(this.row, {super.key, this.highlightColor});
+  const StandingTile(this.row, {super.key, this.live, this.highlightColor});
 
   final StandingRow row;
+
+  /// La ligne du classement provisoire, `null` hors direct.
+  final LiveStanding? live;
 
   /// Ligne du favori : fond teinté à ses couleurs. `null` pour les autres.
   final Color? highlightColor;
@@ -180,8 +202,10 @@ class StandingTile extends StatelessWidget {
           Expanded(
             child: _RowLayout(
               rank: '${row.rank}',
+              trend: _Trend(live?.rankChange ?? 0),
               badge: ClubBadge(row.team, size: 24),
               team: row.team.name,
+              playing: live?.playing ?? false,
               played: '${row.played}',
               // Signe explicite : « +12 » se lit mieux que « 12 » à côté de
               // « -8 ».
@@ -216,21 +240,29 @@ class StandingTile extends StatelessWidget {
 class _RowLayout extends StatelessWidget {
   const _RowLayout({
     required this.rank,
+    required this.trend,
     required this.badge,
     required this.team,
     required this.played,
     required this.difference,
     required this.points,
     required this.style,
+    this.playing = false,
   });
 
   final String rank;
+
+  /// La flèche des places gagnées ou perdues (en direct).
+  final Widget trend;
   final Widget badge;
   final String team;
   final String played;
   final String difference;
   final String points;
   final TextStyle style;
+
+  /// L'équipe joue en ce moment : un point rouge, et ses points en rouge.
+  final bool playing;
 
   @override
   Widget build(BuildContext context) {
@@ -249,17 +281,56 @@ class _RowLayout extends StatelessWidget {
       child: Row(
         children: [
           cell(rank, 22, secondary),
-          const SizedBox(width: 10),
+          SizedBox(width: 14, child: trend),
           badge,
           const SizedBox(width: 10),
+          if (playing) ...[
+            Container(
+              key: const ValueKey('playing'),
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: palette.live,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
           Expanded(
             child: Text(team, overflow: TextOverflow.ellipsis, style: style),
           ),
           cell(played, 26, secondary),
           cell(difference, 46, secondary),
-          cell(points, 38, numbers.copyWith(fontWeight: FontWeight.w800)),
+          cell(
+            points,
+            38,
+            numbers.copyWith(
+              fontWeight: FontWeight.w800,
+              color: playing ? palette.live : null,
+            ),
+          ),
         ],
       ),
+    );
+  }
+}
+
+/// ▲ vert pour des places gagnées, ▼ rouge pour des places perdues, rien
+/// sinon.
+class _Trend extends StatelessWidget {
+  const _Trend(this.change);
+
+  final int change;
+
+  @override
+  Widget build(BuildContext context) {
+    if (change == 0) return const SizedBox();
+    final up = change > 0;
+    return Icon(
+      up ? Icons.arrow_drop_up_rounded : Icons.arrow_drop_down_rounded,
+      key: ValueKey(up ? 'rank-up' : 'rank-down'),
+      size: 20,
+      color: up ? const Color(0xFF2E9E5B) : const Color(0xFFC8372D),
     );
   }
 }
