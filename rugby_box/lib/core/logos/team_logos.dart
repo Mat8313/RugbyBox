@@ -148,6 +148,9 @@ final teamLogoProvider = FutureProvider.family<Uint8List?, String>((
   final logos = ref.watch(teamLogosProvider);
   if (logos == null) return null;
   final bytes = await logos.logo(teamId);
+  // Jeté ou relancé pendant l'attente : `onDispose` ne viendrait plus, le
+  // minuteur appellerait un provider mort.
+  if (!ref.mounted) return bytes;
   if (bytes == null) {
     final retry = Timer(ref.read(logoRetryProvider), ref.invalidateSelf);
     ref.onDispose(retry.cancel);

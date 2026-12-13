@@ -9,14 +9,15 @@ import '../../favorite/presentation/favorite_providers.dart';
 import '../../settings/domain/settings.dart';
 import '../../settings/presentation/settings_notifier.dart';
 import '../../settings/presentation/settings_page.dart';
+import '../../tutorial/presentation/tutorial_notifier.dart';
 import '../../wifi/presentation/wifi_setup_page.dart';
 
 /// Les étapes du parcours, dans l'ordre.
-enum OnboardingStep { welcome, wifi, club, orientation, competitions, gestures }
+enum OnboardingStep { welcome, wifi, club, orientation, competitions }
 
 /// Le parcours du premier démarrage : accueil, Wi-Fi, équipe, sens de la
-/// box, compétitions, gestes utiles. Montré à la place du carrousel tant
-/// que `Settings.setupDone` est faux.
+/// box, compétitions, puis la visite guidée sur les vrais écrans. Montré à
+/// la place du carrousel tant que `Settings.setupDone` est faux.
 ///
 /// Chaque choix s'applique et s'enregistre tout de suite (mêmes réglages
 /// que la page Réglages) : une coupure au milieu ne perd rien, le parcours
@@ -101,20 +102,17 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
             'Leurs matchs s’affichent, et leur classement quand elles '
             'jouent.',
         onBack: _back,
-        onNext: _next,
+        // Fini : l'accueil, et la visite guidée par-dessus.
+        onNext: () {
+          notifier.completeSetup();
+          ref.read(tutorialProvider.notifier).start();
+        },
+        nextLabel: 'Visiter la box',
         child: LayoutBuilder(
           builder: (context, constraints) => CompetitionGrid(
             columns: constraints.maxWidth > constraints.maxHeight ? 2 : 1,
           ),
         ),
-      ),
-      OnboardingStep.gestures => _StepFrame(
-        step: _step,
-        title: 'Bon à savoir',
-        onBack: _back,
-        onNext: notifier.completeSetup,
-        nextLabel: 'C’est parti !',
-        child: const _Tips(),
       ),
     };
 
@@ -246,7 +244,7 @@ class _PrimaryButton extends StatelessWidget {
   }
 }
 
-/// « 2 / 5 » et une pastille par étape (l'accueil ne compte pas).
+/// « 2 / 4 » et une pastille par étape (l'accueil ne compte pas).
 class _Progress extends StatelessWidget {
   const _Progress({required this.step});
 
@@ -256,7 +254,7 @@ class _Progress extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = BoxPalette.of(context);
     final primary = Theme.of(context).colorScheme.primary;
-    const total = 5;
+    final total = OnboardingStep.values.length - 1;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -382,71 +380,6 @@ class _WifiStep extends ConsumerWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Les gestes et habitudes de la box, une ligne chacun.
-class _Tips extends StatelessWidget {
-  const _Tips();
-
-  static const _tips = [
-    (
-      Icons.view_carousel_rounded,
-      'Les pages défilent toutes seules. Faites-les glisser du doigt pour '
-          'aller plus vite.',
-    ),
-    (
-      Icons.touch_app_rounded,
-      'Un appui long n’importe où ouvre les réglages : équipe, sens, '
-          'compétitions.',
-    ),
-    (
-      Icons.live_tv_rounded,
-      'Pendant un multiplex, touchez un match pour l’afficher en grand.',
-    ),
-    (
-      Icons.bedtime_rounded,
-      'De 1 h à 7 h, l’écran s’éteint. Touchez-le pour le rallumer.',
-    ),
-    (Icons.system_update_rounded, 'La box se met à jour toute seule, la nuit.'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = BoxPalette.of(context);
-    return Column(
-      children: [
-        for (final (icon, text) in _tips)
-          Expanded(
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: palette.tile,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(icon, size: 20, color: palette.foreground),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    text,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: palette.foreground,
-                      fontSize: 15,
-                      height: 1.25,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
     );
   }
 }

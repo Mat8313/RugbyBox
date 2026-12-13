@@ -59,6 +59,9 @@ class UpcomingMatchesNotifier extends AsyncNotifier<List<Match>> {
       );
     }
 
+    // Jeté ou relancé pendant l'attente : `onDispose` ne viendrait plus, le
+    // minuteur appellerait un provider mort.
+    if (!ref.mounted) return matches;
     final timer = Timer(upcomingRefresh, ref.invalidateSelf);
     ref.onDispose(timer.cancel);
 

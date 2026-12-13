@@ -9,6 +9,7 @@ import 'package:rugby_box/features/onboarding/presentation/onboarding_page.dart'
 import 'package:rugby_box/features/settings/domain/settings.dart';
 import 'package:rugby_box/features/settings/presentation/settings_notifier.dart';
 import 'package:rugby_box/features/settings/presentation/settings_page.dart';
+import 'package:rugby_box/features/tutorial/presentation/tutorial_notifier.dart';
 
 import '../../../support/memory_data_source.dart';
 
@@ -63,7 +64,7 @@ void main() {
       await _tapText(tester, 'Commencer');
 
       expect(find.text('La box est connectée à Internet.'), findsOneWidget);
-      expect(find.text('1 / 5'), findsOneWidget);
+      expect(find.text('1 / 4'), findsOneWidget);
       await _tapText(tester, 'Suivant');
 
       expect(find.text('Votre équipe'), findsOneWidget);
@@ -87,12 +88,14 @@ void main() {
         container.read(settingsProvider).followedCompetitionIds,
         contains('267979'),
       );
-      await _tapText(tester, 'Suivant');
-
-      expect(find.text('Bon à savoir'), findsOneWidget);
       expect(container.read(settingsProvider).setupDone, isFalse);
-      await _tapText(tester, 'C’est parti !');
+      await _tapText(tester, 'Visiter la box');
 
+      // Fini : l'accueil, et la visite guidée commence par-dessus.
+      expect(container.read(tutorialProvider), isNotNull);
+      expect(find.byKey(const ValueKey('tutorial-bubble')), findsOneWidget);
+      container.read(tutorialProvider.notifier).stop();
+      await _settle(tester);
       expect(container.read(settingsProvider).setupDone, isTrue);
       expect(find.byType(OnboardingPage), findsNothing);
     });

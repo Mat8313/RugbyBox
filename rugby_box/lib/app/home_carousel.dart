@@ -15,6 +15,9 @@ import 'package:flutter/material.dart';
 ///
 /// Rotation arrêtée ([interval] `null`) : la page d'accueil [homeIndex]
 /// joue le rôle de la page gardée.
+///
+/// [frozen] (la visite guidée) : rien ne bouge tout seul, ni rotation ni
+/// retour à une page gardée ; seul le doigt change de page.
 class HomeCarousel extends StatefulWidget {
   const HomeCarousel({
     super.key,
@@ -24,6 +27,8 @@ class HomeCarousel extends StatefulWidget {
     this.homeIndex = 0,
     this.lockedIndex,
     this.resumeLockAfter = const Duration(seconds: 30),
+    this.frozen = false,
+    this.onPageShown,
   }) : assert(lockedIndex == null || lockedIndex < pages.length),
        assert(homeIndex < pages.length),
        assert(slots == null || slots.length == pages.length);
@@ -46,6 +51,12 @@ class HomeCarousel extends StatefulWidget {
 
   /// Après un glissement à la main, délai avant le retour à [lockedIndex].
   final Duration resumeLockAfter;
+
+  /// Rien ne bouge tout seul.
+  final bool frozen;
+
+  /// Appelé avec l'index de chaque nouvelle page à l'écran.
+  final ValueChanged<int>? onPageShown;
 
   @override
   State<HomeCarousel> createState() => _HomeCarouselState();
@@ -77,7 +88,8 @@ class _HomeCarouselState extends State<HomeCarousel> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.lockedIndex == widget.lockedIndex &&
         oldWidget.interval == widget.interval &&
-        oldWidget.homeIndex == widget.homeIndex) {
+        oldWidget.homeIndex == widget.homeIndex &&
+        oldWidget.frozen == widget.frozen) {
       return;
     }
     _restartTimer();
@@ -91,6 +103,7 @@ class _HomeCarouselState extends State<HomeCarousel> {
   /// passer à la page suivante, rallumé à chaque changement de page.
   void _restartTimer() {
     _timer?.cancel();
+    if (widget.frozen) return;
     if (_target != null) {
       _timer = Timer(widget.resumeLockAfter, _goToLocked);
       return;
@@ -105,6 +118,7 @@ class _HomeCarouselState extends State<HomeCarousel> {
   /// Va à la page gardée, dans le même tour de la boucle que la page
   /// affichée (au plus quelques pages à traverser).
   void _goToLocked() {
+    if (widget.frozen) return;
     final locked = _target;
     if (locked == null || !_controller.hasClients) return;
     final page = _controller.page!.round();
@@ -131,6 +145,7 @@ class _HomeCarouselState extends State<HomeCarousel> {
           onPageChanged: (index) {
             setState(() => _current = index % count);
             _restartTimer();
+            widget.onPageShown?.call(index % count);
           },
           itemBuilder: (_, index) => widget.pages[index % count],
         ),

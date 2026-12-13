@@ -10,6 +10,9 @@ import '../../../core/ui/club_badge.dart';
 import '../../../core/ui/match_labels.dart';
 import '../../favorite/presentation/favorite_providers.dart';
 import '../../fixtures/presentation/matches_notifier.dart';
+import '../../tutorial/domain/tutorial_script.dart';
+import '../../tutorial/presentation/tutorial_anchor.dart';
+import '../../tutorial/presentation/tutorial_notifier.dart';
 import '../domain/multiplex_matches.dart';
 
 /// Les matchs du multiplex (vide hors des créneaux en direct). Le
@@ -122,12 +125,18 @@ class _MultiplexPageState extends ConsumerState<MultiplexPage> {
         for (final (i, match) in smalls.indexed) ...[
           if (i > 0) const SizedBox(height: 8),
           Expanded(
-            child: MultiplexCard(
-              key: ValueKey(match.id),
-              match: match,
-              big: false,
-              highlight: highlight(match),
-              onTap: () => _enlarge(match.id),
+            child: TutorialAnchor(
+              id: i == 0 ? 'multiplex-small' : 'multiplex-small-$i',
+              child: MultiplexCard(
+                key: ValueKey(match.id),
+                match: match,
+                big: false,
+                highlight: highlight(match),
+                onTap: () {
+                  _enlarge(match.id);
+                  reportTutorial(context, TutorialAction.multiplexEnlarged);
+                },
+              ),
             ),
           ),
         ],

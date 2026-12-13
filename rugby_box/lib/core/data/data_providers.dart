@@ -25,15 +25,24 @@ final espnSummarySourceProvider = Provider<EspnSummarySource>(
   ),
 );
 
+/// Les données de la visite guidée : tant qu'elle dure, elles remplacent
+/// ESPN partout (matchs, classements, feuilles de match). `null` hors
+/// visite. Branchées par `bootstrap()` ; vides par défaut (tests).
+typedef DemoSources = ({EspnDataSource data, EspnSummarySource summary});
+
+final demoSourcesProvider = Provider<DemoSources?>((ref) => null);
+
 /// Le repository de chaque compétition. Une seule instance par compétition
-/// pour toute la vie de l'app : c'est elle qui garde le cache de son
-/// classement.
+/// tant que la source ne change pas (début ou fin de la visite guidée) :
+/// c'est elle qui garde le cache de son classement.
 final rugbyRepositoryProvider = Provider.family<RugbyRepository, Competition>((
   ref,
   competition,
 ) {
   return RugbyRepository(
-    dataSource: ref.watch(espnDataSourceProvider),
+    dataSource:
+        ref.watch(demoSourcesProvider)?.data ??
+        ref.watch(espnDataSourceProvider),
     competition: competition,
     now: ref.watch(clockProvider),
   );

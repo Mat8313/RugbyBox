@@ -105,6 +105,7 @@ class MatchesNotifier extends AsyncNotifier<List<Match>> {
 
     // Relance `build` plus tard. Si le provider est détruit ou relancé
     // avant, le minuteur est annulé : jamais deux minuteurs à la fois.
+    if (!ref.mounted) return matches;
     final timer = Timer(refreshDelay(matches, nowUtc), ref.invalidateSelf);
     ref.onDispose(timer.cancel);
 

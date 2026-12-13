@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -200,5 +201,51 @@ void main() {
 
       expect(source.calls, hasLength(1));
     });
+
+    testWidgets('page fermée pendant le chargement : aucun minuteur ne '
+        'reste (il relancerait un provider mort)', (tester) async {
+      final pending = Completer<EspnSummaryDto>();
+      final open = ValueNotifier(true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            espnSummarySourceProvider.overrideWithValue(
+              _PendingSource(pending.future),
+            ),
+          ],
+          child: ValueListenableBuilder(
+            valueListenable: open,
+            builder: (_, isOpen, _) => isOpen
+                ? Consumer(
+                    builder: (_, ref, _) {
+                      ref.watch(matchSummaryProvider(match));
+                      return const SizedBox();
+                    },
+                  )
+                : const SizedBox(),
+          ),
+        ),
+      );
+      // La page se ferme : plus personne n'écoute, le résumé est jeté…
+      open.value = false;
+      await tester.pump();
+      // … puis la réponse arrive, celle d'un match en direct.
+      pending.complete(_inState('in'));
+      await tester.pump();
+      // Un minuteur de 30 s posé quand même ferait échouer le test.
+      await tester.pump(liveRefresh);
+      expect(tester.takeException(), isNull);
+    });
   });
+}
+
+/// Répond quand [answer] se termine.
+class _PendingSource implements EspnSummarySource {
+  const _PendingSource(this.answer);
+
+  final Future<EspnSummaryDto> answer;
+
+  @override
+  Future<EspnSummaryDto> fetchSummary(String leagueId, String eventId) =>
+      answer;
 }

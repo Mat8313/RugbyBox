@@ -13,12 +13,16 @@ import '../../fixtures/presentation/matches_screen.dart';
 import '../../match/presentation/match_page.dart';
 import '../../standings/domain/standings_pages.dart';
 import '../../standings/presentation/standings_notifier.dart';
+import '../../tutorial/domain/tutorial_script.dart';
+import '../../tutorial/presentation/tutorial_anchor.dart';
+import '../../tutorial/presentation/tutorial_notifier.dart';
 import 'team_providers.dart';
 
 /// Ouvre la fiche de [team] dans [competition] par-dessus l'écran courant.
 void openTeam(BuildContext context, Team team, Competition competition) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(
+        settings: const RouteSettings(name: TutorialPages.team),
         builder: (_) => TeamPage(team: team, competition: competition),
       ),
     );
@@ -73,11 +77,21 @@ class _TeamPageState extends ConsumerState<TeamPage> {
                 children: [
                   for (final choice in _TeamTab.values)
                     Expanded(
-                      child: PageTab(
-                        key: ValueKey('tab-${choice.name}'),
-                        label: choice.label,
-                        selected: choice == tab,
-                        onTap: () => setState(() => _tab = choice),
+                      child: TutorialAnchor(
+                        id: 'team-tab-${choice.name}',
+                        child: PageTab(
+                          key: ValueKey('tab-${choice.name}'),
+                          label: choice.label,
+                          selected: choice == tab,
+                          onTap: () {
+                            setState(() => _tab = choice);
+                            reportTutorial(
+                              context,
+                              TutorialAction.teamTab,
+                              choice.name,
+                            );
+                          },
+                        ),
                       ),
                     ),
                 ],
@@ -147,12 +161,15 @@ class _Header extends StatelessWidget {
     final group = row?.group;
     return Row(
       children: [
-        IconButton(
-          tooltip: 'Retour',
-          iconSize: 30,
-          color: palette.foreground,
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back_rounded),
+        TutorialAnchor(
+          id: 'back',
+          child: IconButton(
+            tooltip: 'Retour',
+            iconSize: 30,
+            color: palette.foreground,
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
         ),
         const SizedBox(width: 4),
         ClubBadge(team, size: 40),

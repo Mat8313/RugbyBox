@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ui/club_colors.dart';
+import '../../tutorial/domain/tutorial_script.dart';
+import '../../tutorial/presentation/tutorial_notifier.dart';
 import '../domain/score_event.dart';
 import 'celebration_queue.dart';
 
@@ -19,7 +21,11 @@ class CelebrationLayer extends ConsumerWidget {
     final queue = ref.watch(celebrationQueueProvider);
     if (queue.isEmpty) return const SizedBox.shrink();
     final current = queue.first;
-    final done = ref.read(celebrationQueueProvider.notifier).done;
+    void done() {
+      ref.read(celebrationQueueProvider.notifier).done();
+      reportTutorial(context, TutorialAction.celebrationDone);
+    }
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: done,

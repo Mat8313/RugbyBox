@@ -23,6 +23,10 @@ import '../features/settings/presentation/settings_notifier.dart';
 import '../features/settings/presentation/settings_page.dart';
 import '../features/standings/presentation/standings_notifier.dart';
 import '../features/standings/presentation/standings_screen.dart';
+import '../features/tutorial/domain/tutorial_script.dart';
+import '../features/tutorial/presentation/tutorial_anchor.dart';
+import '../features/tutorial/presentation/tutorial_notifier.dart';
+import '../features/tutorial/presentation/tutorial_overlay.dart';
 import '../features/wifi/presentation/wifi_setup_page.dart';
 import 'carousel_pages.dart';
 import 'day_night.dart';
@@ -56,6 +60,8 @@ class RugbyBoxApp extends ConsumerWidget {
 
     return MaterialApp(
       title: 'RugbyBox',
+      navigatorKey: tutorialNavigatorKey,
+      navigatorObservers: [ref.watch(tutorialRouteObserverProvider)],
       scrollBehavior: const TouchScrollBehavior(),
       debugShowCheckedModeBanner: false,
       // `MaterialApp` passe d'un thème à l'autre en fondu, palette comprise.
@@ -80,7 +86,13 @@ class RugbyBoxApp extends ConsumerWidget {
           quarterTurns: orientation == ScreenOrientation.portrait
               ? portraitQuarterTurns
               : 0,
-          child: child,
+          // La visite guidée au-dessus de toutes les pages.
+          child: Stack(
+            children: [
+              ?child,
+              const Positioned.fill(child: TutorialOverlay()),
+            ],
+          ),
         ),
       ),
       home: _Startup(child: _Home(showMockTag: config.useMockData)),
@@ -171,6 +183,10 @@ class _Home extends ConsumerWidget {
       return Scaffold(body: WifiSetupPage(state: wifi));
     }
 
+    // Pendant la visite : rien ne défile tout seul, et le carrousel repart
+    // de la page d'accueil au début et à la fin (nouvelle clé).
+    final touring = ref.watch(tutorialProvider.select((run) => run != null));
+
     return Scaffold(
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -178,17 +194,24 @@ class _Home extends ConsumerWidget {
         child: Stack(
           children: [
             HomeCarousel(
+              key: ValueKey('carousel-touring-$touring'),
               interval: carousel.interval,
               homeIndex: carouselHomeIndex(pages, carousel),
               slots: ref.watch(carouselSlotsProvider),
-              lockedIndex: lockedPageIndex(
-                ref.watch(lockedPageProvider),
-                pages,
-              ),
+              frozen: touring,
+              lockedIndex: touring
+                  ? null
+                  : lockedPageIndex(ref.watch(lockedPageProvider), pages),
+              onPageShown: (index) => ref
+                  .read(tutorialProvider.notifier)
+                  .report(TutorialAction.pageShown, pages[index]),
               pages: [
                 for (final id in pages)
                   switch (id) {
-                    CarouselPageIds.favorite => const FavoritePage(),
+                    CarouselPageIds.favorite => const TutorialAnchor(
+                      id: 'favorite-page',
+                      child: FavoritePage(),
+                    ),
                     CarouselPageIds.multiplex => const _MultiplexThemedPage(),
                     CarouselPageIds.live => _ThemedPage(
                       title: 'Direct',

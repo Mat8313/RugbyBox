@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/data_providers.dart';
+import '../../../core/data/espn/espn_data_source.dart';
 import '../../../core/data/espn/espn_dtos.dart';
 import '../../fixtures/presentation/matches_notifier.dart';
 import '../data/form_mapper.dart';
@@ -37,9 +38,16 @@ Duration? summaryRefreshDelay(EspnSummaryDto summary) =>
 /// ([retryMatches]).
 final matchSummaryProvider = FutureProvider.autoDispose
     .family<EspnSummaryDto, MatchRef>((ref, match) async {
-      final summary = await ref
-          .watch(espnSummarySourceProvider)
-          .fetchSummary(match.competitionId, match.matchId);
+      final EspnSummarySource source =
+          ref.watch(demoSourcesProvider)?.summary ??
+          ref.watch(espnSummarySourceProvider);
+      final summary = await source.fetchSummary(
+        match.competitionId,
+        match.matchId,
+      );
+      // Jeté ou relancé pendant l'attente : `onDispose` ne viendrait plus, le
+      // minuteur appellerait un provider mort.
+      if (!ref.mounted) return summary;
       if (summaryRefreshDelay(summary) case final delay?) {
         final timer = Timer(delay, ref.invalidateSelf);
         ref.onDispose(timer.cancel);

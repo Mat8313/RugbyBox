@@ -23,6 +23,7 @@ import '../core/storage/storage_providers.dart';
 import '../core/time/clock_sync.dart';
 import '../core/time/default_clock_sync.dart';
 import '../features/settings/presentation/settings_notifier.dart';
+import '../features/tutorial/presentation/tutorial_notifier.dart';
 import 'rugby_box_app.dart';
 import 'screen_power.dart';
 import 'splash.dart';
@@ -71,6 +72,11 @@ Future<void> bootstrap(
         espnSummarySourceProvider.overrideWithValue(
           config.useMockData ? assets : espn,
         ),
+        // La visite guidée lit ses données de démo à la place d'ESPN.
+        demoSourcesProvider.overrideWith((ref) {
+          final demo = ref.watch(demoDataSourceProvider);
+          return demo == null ? null : (data: demo, summary: demo);
+        }),
         // Les écussons, téléchargés une fois puis gardés sur la carte.
         teamLogosProvider.overrideWithValue(
           TeamLogos(client: client, files: createDefaultLogoFiles()),

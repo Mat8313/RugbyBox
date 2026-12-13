@@ -15,15 +15,21 @@ import '../../../core/ui/page_parts.dart';
 import '../../favorite/presentation/favorite_providers.dart';
 import '../../fixtures/presentation/matches_notifier.dart';
 import '../../team/presentation/team_page.dart';
+import '../../tutorial/domain/tutorial_script.dart';
+import '../../tutorial/presentation/tutorial_anchor.dart';
+import '../../tutorial/presentation/tutorial_notifier.dart';
 import '../domain/lineup.dart';
 import '../domain/match_event.dart';
 import '../domain/match_form.dart';
 import 'match_providers.dart';
 
 /// Ouvre la page de [match] par-dessus l'écran courant.
-void openMatch(BuildContext context, Match match) =>
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => MatchPage(match: match)));
+void openMatch(BuildContext context, Match match) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    settings: const RouteSettings(name: TutorialPages.match),
+    builder: (_) => MatchPage(match: match),
+  ),
+);
 
 /// La page d'un match : l'affiche en haut (score ou heure), puis deux
 /// onglets, la composition et le fil du match.
@@ -78,11 +84,21 @@ class _MatchPageState extends ConsumerState<MatchPage> {
                 children: [
                   for (final choice in _MatchTab.values)
                     Expanded(
-                      child: PageTab(
-                        key: ValueKey('tab-${choice.name}'),
-                        label: choice.label,
-                        selected: choice == tab,
-                        onTap: () => setState(() => _tab = choice),
+                      child: TutorialAnchor(
+                        id: 'match-tab-${choice.name}',
+                        child: PageTab(
+                          key: ValueKey('tab-${choice.name}'),
+                          label: choice.label,
+                          selected: choice == tab,
+                          onTap: () {
+                            setState(() => _tab = choice);
+                            reportTutorial(
+                              context,
+                              TutorialAction.matchTab,
+                              choice.name,
+                            );
+                          },
+                        ),
                       ),
                     ),
                 ],
@@ -603,12 +619,15 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = BoxPalette.of(context);
-    final back = IconButton(
-      tooltip: 'Retour',
-      iconSize: 30,
-      color: palette.foreground,
-      onPressed: () => Navigator.of(context).maybePop(),
-      icon: const Icon(Icons.arrow_back_rounded),
+    final back = TutorialAnchor(
+      id: 'back',
+      child: IconButton(
+        tooltip: 'Retour',
+        iconSize: 30,
+        color: palette.foreground,
+        onPressed: () => Navigator.of(context).maybePop(),
+        icon: const Icon(Icons.arrow_back_rounded),
+      ),
     );
 
     return LayoutBuilder(
@@ -618,7 +637,12 @@ class _Header extends StatelessWidget {
           children: [
             Expanded(child: _HeaderTeam(match.homeTeam, match.competition)),
             SizedBox(width: narrow ? 100 : 150, child: _HeaderScore(match)),
-            Expanded(child: _HeaderTeam(match.awayTeam, match.competition)),
+            Expanded(
+              child: TutorialAnchor(
+                id: 'header-team-away',
+                child: _HeaderTeam(match.awayTeam, match.competition),
+              ),
+            ),
           ],
         );
         if (narrow) {
@@ -765,11 +789,19 @@ class _LineupsState extends ConsumerState<_Lineups> {
               (true, match.awayTeam),
             ])
               Expanded(
-                child: _SwitchButton(
-                  key: ValueKey(isAway ? 'switch-away' : 'switch-home'),
-                  team: side,
-                  selected: isAway == away,
-                  onTap: () => setState(() => _away = isAway),
+                child: TutorialAnchor(
+                  id: isAway ? 'lineup-switch-away' : 'lineup-switch-home',
+                  child: _SwitchButton(
+                    key: ValueKey(isAway ? 'switch-away' : 'switch-home'),
+                    team: side,
+                    selected: isAway == away,
+                    onTap: () {
+                      setState(() => _away = isAway);
+                      if (isAway != away) {
+                        reportTutorial(context, TutorialAction.lineupSwitched);
+                      }
+                    },
+                  ),
                 ),
               ),
           ],

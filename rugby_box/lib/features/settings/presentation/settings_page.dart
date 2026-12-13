@@ -9,14 +9,20 @@ import '../../../core/domain/team.dart';
 import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/club_badge.dart';
 import '../../../core/ui/club_colors.dart';
+import '../../tutorial/domain/tutorial_script.dart';
+import '../../tutorial/presentation/tutorial_anchor.dart';
+import '../../tutorial/presentation/tutorial_notifier.dart';
 import '../domain/carousel_settings.dart';
 import '../domain/settings.dart';
 import 'settings_notifier.dart';
 
 /// Ouvre la page des réglages par-dessus l'écran d'accueil.
-Future<void> openSettings(BuildContext context) =>
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+Future<void> openSettings(BuildContext context) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    settings: const RouteSettings(name: TutorialPages.settings),
+    builder: (_) => const SettingsPage(),
+  ),
+);
 
 /// Les clubs proposés comme favori, dans l'ordre alphabétique de leur nom.
 final List<Team> _clubs = [
@@ -61,12 +67,29 @@ class SettingsPage extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'Fermer',
-                        iconSize: 30,
-                        color: palette.foreground,
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.close_rounded),
+                      TextButton.icon(
+                        key: const ValueKey('tutorial-replay'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: palette.muted,
+                          textStyle: const TextStyle(fontSize: 15),
+                        ),
+                        onPressed: () {
+                          Navigator.of(context)
+                              .popUntil((route) => route.isFirst);
+                          ref.read(tutorialProvider.notifier).start();
+                        },
+                        icon: const Icon(Icons.school_rounded),
+                        label: const Text('Revoir la visite'),
+                      ),
+                      TutorialAnchor(
+                        id: 'back',
+                        child: IconButton(
+                          tooltip: 'Fermer',
+                          iconSize: 30,
+                          color: palette.foreground,
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
                       ),
                     ],
                   ),
@@ -317,24 +340,37 @@ List<Widget> _bottomButtons(
   required int competitions,
   required Future<void> Function() onReset,
 }) {
-  void open(Widget page) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  void open(Widget page, String name) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: RouteSettings(name: name),
+      builder: (_) => page,
+    ),
+  );
 
   final competitionsButton = Expanded(
-    child: _WideButton(
-      label: 'Compétitions suivies · $competitions',
-      icon: Icons.chevron_right_rounded,
-      onTap: () => open(const CompetitionsPage()),
+    child: TutorialAnchor(
+      id: 'settings-competitions',
+      child: _WideButton(
+        label: 'Compétitions suivies · $competitions',
+        icon: Icons.chevron_right_rounded,
+        onTap: () => open(const CompetitionsPage(), TutorialPages.competitions),
+      ),
     ),
   );
   final carouselButton = Expanded(
-    child: _WideButton(
-      label: 'Carrousel',
-      icon: Icons.chevron_right_rounded,
-      onTap: () => open(const CarouselSettingsPage()),
+    child: TutorialAnchor(
+      id: 'settings-carousel',
+      child: _WideButton(
+        label: 'Carrousel',
+        icon: Icons.chevron_right_rounded,
+        onTap: () => open(const CarouselSettingsPage(), TutorialPages.carousel),
+      ),
     ),
   );
-  final reset = _ResetButton(onConfirmed: onReset);
+  final reset = TutorialAnchor(
+    id: 'settings-reset',
+    child: _ResetButton(onConfirmed: onReset),
+  );
 
   if (isLandscape) {
     return [
@@ -520,12 +556,15 @@ class CompetitionsPage extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      IconButton(
-                        tooltip: 'Retour',
-                        iconSize: 30,
-                        color: palette.foreground,
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.arrow_back_rounded),
+                      TutorialAnchor(
+                        id: 'back',
+                        child: IconButton(
+                          tooltip: 'Retour',
+                          iconSize: 30,
+                          color: palette.foreground,
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(Icons.arrow_back_rounded),
+                        ),
                       ),
                       const SizedBox(width: 4),
                       Expanded(
@@ -675,13 +714,15 @@ class CarouselSettingsPage extends ConsumerWidget {
     (
       LiveLock.favoriteFirst,
       'Mon équipe d’abord',
-      'Sa page si elle joue, sinon le Multiplex ou les matchs du jour.',
+      'Sa page si elle joue, sinon le Multiplex, le Direct ou les matchs '
+          'du jour.',
       Icons.shield_rounded,
     ),
     (
       LiveLock.matches,
       'Les matchs',
-      'Le Multiplex ou les matchs du jour, même si mon équipe joue.',
+      'Le Multiplex, le Direct ou les matchs du jour, même si mon équipe '
+          'joue.',
       Icons.view_agenda_rounded,
     ),
     (
@@ -728,12 +769,15 @@ class CarouselSettingsPage extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
-                      IconButton(
-                        tooltip: 'Retour',
-                        iconSize: 30,
-                        color: palette.foreground,
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.arrow_back_rounded),
+                      TutorialAnchor(
+                        id: 'back',
+                        child: IconButton(
+                          tooltip: 'Retour',
+                          iconSize: 30,
+                          color: palette.foreground,
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(Icons.arrow_back_rounded),
+                        ),
                       ),
                       const SizedBox(width: 4),
                       Expanded(
@@ -788,24 +832,30 @@ class CarouselSettingsPage extends ConsumerWidget {
                             ),
                           ),
                           _SectionTitle('Durée par page', palette: palette),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final seconds in carouselIntervalChoices)
-                                _IntervalChip(
-                                  key: ValueKey('interval-$seconds'),
-                                  label: switch (seconds) {
-                                    0 => 'Arrêt',
-                                    60 => '1 min',
-                                    _ => '$seconds s',
-                                  },
-                                  selected: carousel.intervalSeconds == seconds,
-                                  onTap: () => notifier.setCarousel(
-                                    carousel.copyWith(intervalSeconds: seconds),
+                          TutorialAnchor(
+                            id: 'carousel-interval',
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final seconds in carouselIntervalChoices)
+                                  _IntervalChip(
+                                    key: ValueKey('interval-$seconds'),
+                                    label: switch (seconds) {
+                                      0 => 'Arrêt',
+                                      60 => '1 min',
+                                      _ => '$seconds s',
+                                    },
+                                    selected:
+                                        carousel.intervalSeconds == seconds,
+                                    onTap: () => notifier.setCarousel(
+                                      carousel.copyWith(
+                                        intervalSeconds: seconds,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(8, 8, 0, 16),
@@ -822,18 +872,25 @@ class CarouselSettingsPage extends ConsumerWidget {
                             'Pendant un match en direct',
                             palette: palette,
                           ),
-                          if (isLandscape)
-                            IntrinsicHeight(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  for (final tile in tiles)
-                                    Expanded(child: tile),
-                                ],
-                              ),
-                            )
-                          else
-                            ...tiles,
+                          TutorialAnchor(
+                            id: 'carousel-lock',
+                            child: isLandscape
+                                ? IntrinsicHeight(
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        for (final tile in tiles)
+                                          Expanded(child: tile),
+                                      ],
+                                    ),
+                                  )
+                                : Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: tiles,
+                                  ),
+                          ),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(8, 8, 0, 0),
                             child: Text(
@@ -919,12 +976,15 @@ class CarouselPageRow extends StatelessWidget {
             onPressed: isFirst ? null : () => onMove(-1),
             icon: const Icon(Icons.keyboard_arrow_up_rounded),
           ),
-          IconButton(
-            key: ValueKey('down-$id'),
-            tooltip: 'Descendre',
-            color: palette.foreground,
-            onPressed: isLast ? null : () => onMove(1),
-            icon: const Icon(Icons.keyboard_arrow_down_rounded),
+          TutorialAnchor(
+            id: 'down-$id',
+            child: IconButton(
+              key: ValueKey('down-$id'),
+              tooltip: 'Descendre',
+              color: palette.foreground,
+              onPressed: isLast ? null : () => onMove(1),
+              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+            ),
           ),
           const SizedBox(width: 6),
           Expanded(
@@ -939,19 +999,25 @@ class CarouselPageRow extends StatelessWidget {
               ),
             ),
           ),
-          IconButton(
-            key: ValueKey('home-$id'),
-            tooltip: 'Page d’accueil',
-            color: isHome ? accent : palette.muted,
-            onPressed: onHome,
-            icon: Icon(
-              isHome ? Icons.star_rounded : Icons.star_outline_rounded,
+          TutorialAnchor(
+            id: 'home-$id',
+            child: IconButton(
+              key: ValueKey('home-$id'),
+              tooltip: 'Page d’accueil',
+              color: isHome ? accent : palette.muted,
+              onPressed: onHome,
+              icon: Icon(
+                isHome ? Icons.star_rounded : Icons.star_outline_rounded,
+              ),
             ),
           ),
-          Switch(
-            key: ValueKey('visible-$id'),
-            value: visible,
-            onChanged: visible && !canHide ? null : onVisible,
+          TutorialAnchor(
+            id: 'visible-$id',
+            child: Switch(
+              key: ValueKey('visible-$id'),
+              value: visible,
+              onChanged: visible && !canHide ? null : onVisible,
+            ),
           ),
           const SizedBox(width: 6),
         ],
