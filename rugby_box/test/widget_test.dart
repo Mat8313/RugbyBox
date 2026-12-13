@@ -13,6 +13,7 @@ import 'package:rugby_box/core/ui/box_palette.dart';
 import 'package:rugby_box/core/ui/vision_page.dart';
 import 'package:rugby_box/features/favorite/presentation/favorite_page.dart';
 import 'package:rugby_box/features/fixtures/presentation/matches_screen.dart';
+import 'package:rugby_box/features/live/presentation/live_page.dart';
 import 'package:rugby_box/features/multiplex/presentation/multiplex_page.dart'
     show multiplexProvider;
 import 'package:rugby_box/features/standings/presentation/standings_notifier.dart';
@@ -68,6 +69,10 @@ void main() {
             ),
             espnDataSourceProvider.overrideWithValue(const StuckDataSource()),
             multiplexProvider.overrideWithValue(multiplex),
+            livePagesProvider.overrideWithValue((
+              multiplex: multiplex.isNotEmpty,
+              live: false,
+            )),
           ],
           child: const RugbyBoxApp(),
         ),

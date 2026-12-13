@@ -6,6 +6,7 @@ import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/core/domain/match.dart';
 import 'package:rugby_box/core/domain/standing_row.dart';
 import 'package:rugby_box/core/domain/team.dart';
+import 'package:rugby_box/features/live/presentation/live_page.dart';
 import 'package:rugby_box/features/multiplex/presentation/multiplex_page.dart';
 import 'package:rugby_box/features/settings/domain/carousel_settings.dart';
 import 'package:rugby_box/features/settings/domain/settings.dart';
@@ -49,10 +50,16 @@ class _FixedStandings extends StandingsNotifier {
 
 ProviderContainer _container({
   List<Match> multiplex = const [],
+  List<Match> live = const [],
   CarouselSettings carousel = const CarouselSettings(),
 }) => ProviderContainer.test(
   overrides: [
     multiplexProvider.overrideWithValue(multiplex),
+    soloLiveProvider.overrideWithValue(live),
+    livePagesProvider.overrideWithValue((
+      multiplex: multiplex.isNotEmpty,
+      live: live.isNotEmpty,
+    )),
     standingsCompetitionsProvider.overrideWithValue([top14, _cup]),
     initialSettingsProvider.overrideWithValue(Settings(carousel: carousel)),
   ],
@@ -74,6 +81,15 @@ void main() {
 
     test('Multiplex masqué : la Journée à la place', () {
       expect(lockedPageIndex(HomePage.multiplex, ['favorite', 'matches']), 1);
+    });
+
+    test('le Direct, ou la Journée s’il est masqué', () {
+      expect(
+        lockedPageIndex(HomePage.live, ['favorite', 'live', 'matches']),
+        1,
+      );
+      expect(lockedPageIndex(HomePage.live, ['favorite', 'matches']), 1);
+      expect(lockedPageIndex(HomePage.live, ['favorite']), isNull);
     });
 
     test('page masquée : rien de gardé', () {
@@ -103,6 +119,23 @@ void main() {
         'standings:270559',
         'standings:271937',
       ]);
+    });
+
+    test('le Direct seulement pour un match en direct sans autre page', () {
+      expect(_container(live: [_live]).read(carouselPagesProvider), [
+        'favorite',
+        'live',
+        'matches',
+        'standings:270559',
+        'standings:271937',
+      ]);
+      expect(
+        _container(
+          multiplex: [_live],
+          live: [_live],
+        ).read(carouselPagesProvider).take(4),
+        ['favorite', 'multiplex', 'live', 'matches'],
+      );
     });
 
     test('suit les réglages : ordre et pages masquées', () {
@@ -137,6 +170,7 @@ void main() {
       expect(container.read(allCarouselPagesProvider), [
         'favorite',
         'multiplex',
+        'live',
         'matches',
         'standings:270559',
         'standings:271937',
@@ -149,6 +183,7 @@ void main() {
       final container = ProviderContainer.test(
         overrides: [
           multiplexProvider.overrideWithValue(const []),
+          soloLiveProvider.overrideWithValue(const []),
           standingsCompetitionsProvider.overrideWithValue([top14, _cup]),
           standingsProvider(top14)
               .overrideWith(() => _FixedStandings(top14, [_row('x', null)])),
@@ -173,6 +208,7 @@ void main() {
       final container = ProviderContainer.test(
         overrides: [
           multiplexProvider.overrideWithValue(const []),
+          soloLiveProvider.overrideWithValue(const []),
           standingsCompetitionsProvider.overrideWithValue([_cup]),
           standingsProvider(_cup)
               .overrideWith(() => _FixedStandings(_cup, const [])),
@@ -180,6 +216,29 @@ void main() {
       );
 
       expect(container.read(carouselSlotsProvider), [1, 1, 1]);
+    });
+
+    test('le Direct reste un créneau par match', () {
+      final other = _live.copyWith(id: '2');
+      final container = ProviderContainer.test(
+        overrides: [
+          multiplexProvider.overrideWithValue(const []),
+          livePagesProvider.overrideWithValue((multiplex: false, live: true)),
+          soloLiveProvider.overrideWithValue([
+            _live,
+            other,
+            _live.copyWith(id: '3'),
+          ]),
+          standingsCompetitionsProvider.overrideWithValue(const []),
+        ],
+      );
+
+      expect(container.read(carouselPagesProvider), [
+        'favorite',
+        'live',
+        'matches',
+      ]);
+      expect(container.read(carouselSlotsProvider), [1, 3, 1]);
     });
   });
 }

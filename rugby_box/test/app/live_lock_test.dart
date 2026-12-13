@@ -6,6 +6,7 @@ import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/core/domain/match.dart';
 import 'package:rugby_box/core/domain/team.dart';
 import 'package:rugby_box/features/favorite/presentation/favorite_providers.dart';
+import 'package:rugby_box/features/live/presentation/live_page.dart';
 import 'package:rugby_box/features/multiplex/presentation/multiplex_page.dart';
 import 'package:rugby_box/features/settings/domain/settings.dart';
 import 'package:rugby_box/features/settings/presentation/settings_notifier.dart';
@@ -25,11 +26,13 @@ void main() {
     bool anyLive = true,
     bool favoriteLive = false,
     bool hasMultiplex = false,
+    bool hasLive = false,
   }) => lockedPage(
     lock,
     anyLive: anyLive,
     favoriteLive: favoriteLive,
     hasMultiplex: hasMultiplex,
+    hasLive: hasLive,
   );
 
   group('lockedPage', () {
@@ -70,6 +73,17 @@ void main() {
       test('ni favori ni multiplex : les matchs du jour', () {
         expect(page(LiveLock.favoriteFirst), HomePage.matches);
       });
+
+      test('ni favori ni multiplex, un match seul en direct : le Direct', () {
+        expect(page(LiveLock.favoriteFirst, hasLive: true), HomePage.live);
+      });
+
+      test('le favori joue : sa page, même avec un Direct', () {
+        expect(
+          page(LiveLock.favoriteFirst, favoriteLive: true, hasLive: true),
+          HomePage.favorite,
+        );
+      });
     });
 
     group('les matchs', () {
@@ -83,6 +97,18 @@ void main() {
       test('un seul match en direct : les matchs du jour', () {
         expect(page(LiveLock.matches, favoriteLive: true), HomePage.matches);
       });
+
+      test('le multiplex passe avant le Direct', () {
+        expect(
+          page(LiveLock.matches, hasMultiplex: true, hasLive: true),
+          HomePage.multiplex,
+        );
+        expect(page(LiveLock.matches, hasLive: true), HomePage.live);
+      });
+
+      test('réglage « ne pas garder » : même avec un Direct', () {
+        expect(page(LiveLock.off, hasLive: true), isNull);
+      });
     });
   });
 
@@ -92,6 +118,7 @@ void main() {
       bool anyLive = true,
       Match? favorite,
       List<Match> multiplex = const [],
+      List<Match> live = const [],
     }) {
       final container = ProviderContainer.test(
         overrides: [
@@ -99,6 +126,7 @@ void main() {
           liveMatchProvider.overrideWithValue(anyLive),
           favoriteMatchProvider.overrideWithValue(AsyncData(favorite)),
           multiplexProvider.overrideWithValue(multiplex),
+          soloLiveProvider.overrideWithValue(live),
         ],
       );
       return container.read(lockedPageProvider);
@@ -118,6 +146,10 @@ void main() {
         read(multiplex: [_match(MatchStatus.inProgress)]),
         HomePage.multiplex,
       );
+    });
+
+    test('un match seul en direct, sans multiplex : le Direct', () {
+      expect(read(live: [_match(MatchStatus.inProgress)]), HomePage.live);
     });
 
     test('suit le réglage et l’absence de direct', () {

@@ -7,6 +7,9 @@ part 'carousel_settings.freezed.dart';
 abstract final class CarouselPageIds {
   static const favorite = 'favorite';
   static const multiplex = 'multiplex';
+
+  /// Les matchs en direct qui n'ont pas d'autre page.
+  static const live = 'live';
   static const matches = 'matches';
 
   /// La page de classement d'une compétition.

@@ -14,6 +14,7 @@ import '../features/celebration/presentation/try_celebration.dart';
 import '../features/favorite/presentation/favorite_page.dart';
 import '../features/favorite/presentation/favorite_providers.dart';
 import '../features/fixtures/presentation/matches_screen.dart';
+import '../features/live/presentation/live_page.dart';
 import '../features/multiplex/presentation/multiplex_page.dart';
 import '../features/onboarding/presentation/onboarding_page.dart';
 import '../features/settings/domain/carousel_settings.dart';
@@ -189,6 +190,10 @@ class _Home extends ConsumerWidget {
                   switch (id) {
                     CarouselPageIds.favorite => const FavoritePage(),
                     CarouselPageIds.multiplex => const _MultiplexThemedPage(),
+                    CarouselPageIds.live => _ThemedPage(
+                      title: 'Direct',
+                      child: LivePage(interval: poolInterval),
+                    ),
                     CarouselPageIds.matches => const _MatchesPage(),
                     _ => _StandingsPage(
                       competition: competitions[id]!,

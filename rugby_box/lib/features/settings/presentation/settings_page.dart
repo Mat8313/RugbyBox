@@ -862,6 +862,7 @@ class CarouselSettingsPage extends ConsumerWidget {
   static String _pageLabel(String id) => switch (id) {
     CarouselPageIds.favorite => 'Mon équipe',
     CarouselPageIds.multiplex => 'Multiplex',
+    CarouselPageIds.live => 'Direct',
     CarouselPageIds.matches => 'Journée',
     _ => 'Classement · ${competitionById(id.split(':').last)?.name ?? id}',
   };
