@@ -10,6 +10,7 @@ import '../core/network/wifi_state.dart';
 import '../core/ui/app_colors.dart';
 import '../core/ui/box_palette.dart';
 import '../core/ui/vision_page.dart';
+import '../features/celebration/presentation/try_celebration.dart';
 import '../features/favorite/presentation/favorite_page.dart';
 import '../features/favorite/presentation/favorite_providers.dart';
 import '../features/fixtures/presentation/matches_screen.dart';
@@ -198,6 +199,8 @@ class _Home extends ConsumerWidget {
             ),
             if (showMockTag)
               const Positioned(left: 10, bottom: 6, child: _MockDataTag()),
+            // Au-dessus de tout : l'animation quand le favori marque.
+            const Positioned.fill(child: CelebrationLayer()),
           ],
         ),
       ),

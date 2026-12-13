@@ -1,7 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/day_night.dart';
+import '../core/data/competitions.dart';
+import '../core/data/espn/espn_team_names.dart';
+import '../core/domain/match.dart';
+import '../core/domain/team.dart';
+import '../features/celebration/domain/score_event.dart';
+import '../features/celebration/presentation/celebration_queue.dart';
+import '../features/favorite/presentation/favorite_providers.dart';
 
 /// Affiche l'app dans un cadre de la taille de l'écran du Pi, mis à
 /// l'échelle de la fenêtre du PC, avec des boutons pour le faire pivoter et
@@ -35,6 +44,81 @@ class _ScreenSimulatorState extends ConsumerState<ScreenSimulator> {
 
   bool _isLandscape = true;
   int _ratioIndex = 0;
+
+  /// `--dart-define=DEMO_ESSAIS=true` : un faux essai toutes les 7 s, une
+  /// fois en paysage, une fois en portrait, pour regarder l'animation sans
+  /// toucher à rien.
+  static const _demoTries = bool.fromEnvironment('DEMO_ESSAIS');
+  Timer? _demoTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_demoTries) {
+      _demoTimer = Timer.periodic(const Duration(seconds: 7), (_) {
+        if (ref.read(celebrationQueueProvider).isNotEmpty) return;
+        // Un essai en paysage, le suivant en portrait.
+        setState(() => _isLandscape = _fakeScores.isEven);
+        _fakeScore();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _demoTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Faux relevés d'ESPN : à chaque appui, le match du favori avance d'un
+  /// relevé, et la vraie règle ([scoreEvents]) décide des animations.
+  int _fakeScores = 0;
+  Match? _demoMatch;
+
+  /// Points du favori et de l'adversaire entre deux relevés : seul, l'autre
+  /// seul, puis les deux en même temps (deux animations à la suite).
+  static const _demoSteps = [(5, 0), (0, 7), (7, 3), (3, 5)];
+
+  void _fakeScore() {
+    final teamId = ref.read(favoriteTeamIdProvider);
+    final before = _demoMatch ??=
+        ref.read(favoriteMatchProvider).value ?? _demoStart(teamId);
+    final (favorite, opponent) = _demoSteps[_fakeScores++ % _demoSteps.length];
+    final favoriteHome = before.homeTeam.id == teamId;
+    final after = before.copyWith(
+      homeScore: (before.homeScore ?? 0) + (favoriteHome ? favorite : opponent),
+      awayScore: (before.awayScore ?? 0) + (favoriteHome ? opponent : favorite),
+    );
+    _demoMatch = after;
+    scoreEvents(
+      before,
+      after,
+    ).forEach(ref.read(celebrationQueueProvider.notifier).add);
+  }
+
+  /// Sans match du favori aujourd'hui : le favori reçoit le premier autre
+  /// club de la table, à 7-10.
+  Match _demoStart(String teamId) {
+    Team team(String id) {
+      final labels = espnTeamNames[id];
+      return Team(
+        id: id,
+        name: labels?.name ?? 'Favori',
+        shortName: labels?.shortName ?? 'FAV',
+      );
+    }
+
+    return Match(
+      id: 'demo',
+      competition: top14,
+      kickoffUtc: DateTime.now().toUtc(),
+      status: MatchStatus.inProgress,
+      homeTeam: team(teamId),
+      awayTeam: team(espnTeamNames.keys.firstWhere((id) => id != teamId)),
+      homeScore: 7,
+      awayScore: 10,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,6 +159,8 @@ class _ScreenSimulatorState extends ConsumerState<ScreenSimulator> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
+                  _SimulatorButton(label: '🏉 Essai', onTap: _fakeScore),
+                  const SizedBox(width: 8),
                   _SimulatorButton(
                     label: 'Ratio $ratio',
                     onTap: () => setState(
