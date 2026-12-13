@@ -1,0 +1,239 @@
+/* Portail Wi-Fi de RugbyBox : la page que comitup ouvre sur le téléphone.
+   Couleurs de la palette « nuit » de l'app (lib/core/ui/box_palette.dart).
+   Aucune ressource externe : le téléphone n'a pas Internet sur ce réseau. */
+
+:root {
+  --fond: #000;
+  --texte: #fff;
+  --gris: #86868b;
+  --tuile: #1c1c1e;
+  --tuile-appui: #2c2c30;
+  --ligne: rgba(255, 255, 255, 0.09);
+  --accent: #e30613;
+  --ok: #30d158;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--fond);
+  color: var(--texte);
+  font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: max(28px, env(safe-area-inset-top)) 20px
+    max(24px, env(safe-area-inset-bottom));
+  /* Halo rouge discret en haut, comme l'ambiance « fire » de l'app. */
+  background: radial-gradient(120% 60% at 50% -10%, rgba(227, 6, 19, 0.28),
+    transparent 60%) var(--fond) no-repeat;
+}
+
+main { width: 100%; max-width: 420px; }
+
+/* En-tête : ballon + nom de la box */
+.marque {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  color: var(--gris);
+}
+.marque svg { width: 28px; height: 28px; }
+
+h1 {
+  margin: 22px 0 6px;
+  font-size: 32px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.sous-titre { margin: 0 0 22px; color: var(--gris); }
+
+/* Étapes 1 · 2 · 3 */
+.etapes {
+  display: flex;
+  gap: 6px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.etapes li {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--tuile-appui);
+}
+.etapes li.faite { background: var(--texte); }
+
+/* Liste des réseaux */
+.reseaux {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--tuile);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.reseaux li + li { border-top: 1px solid var(--ligne); }
+.reseaux a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 16px;
+  min-height: 56px;
+  color: inherit;
+  text-decoration: none;
+}
+.reseaux a:active { background: var(--tuile-appui); }
+.reseaux .nom {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.reseaux svg { flex: none; width: 20px; height: 20px; color: var(--gris); }
+.reseaux .chevron { width: 14px; height: 14px; }
+
+.vide {
+  padding: 24px 16px;
+  text-align: center;
+  color: var(--gris);
+  background: var(--tuile);
+  border-radius: 16px;
+}
+
+/* Liens et boutons secondaires */
+.actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 4px 0;
+  font-size: 15px;
+}
+.actions a, summary { color: var(--gris); text-decoration: none; cursor: pointer; }
+
+details { margin-top: 22px; }
+summary { font-size: 15px; list-style: none; padding: 4px; }
+summary::-webkit-details-marker { display: none; }
+details[open] summary { margin-bottom: 10px; }
+
+/* Formulaires */
+label { display: block; margin: 0 4px 8px; font-size: 15px; color: var(--gris); }
+
+.champ {
+  display: flex;
+  align-items: center;
+  background: var(--tuile);
+  border: 2px solid transparent;
+  border-radius: 14px;
+}
+.champ:focus-within { border-color: var(--texte); }
+.champ input {
+  flex: 1;
+  min-width: 0;
+  padding: 16px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--texte);
+  font: inherit;
+}
+.champ input::placeholder { color: #5a5a5e; }
+.champ button {
+  padding: 0 16px;
+  align-self: stretch;
+  border: 0;
+  background: none;
+  color: var(--gris);
+  font: inherit;
+  font-size: 15px;
+}
+
+.bouton {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  padding: 17px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--texte);
+  color: var(--fond);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.bouton:active { opacity: 0.8; }
+.bouton.discret { background: var(--tuile); color: var(--texte); }
+
+.note {
+  margin: 18px 4px 0;
+  font-size: 14px;
+  color: var(--gris);
+}
+
+/* Page « connexion en cours » */
+.attente {
+  margin: 30px auto 26px;
+  width: 96px;
+  height: 96px;
+  animation: tourne 2.4s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+@keyframes tourne {
+  0% { transform: rotate(-20deg) translateY(0); }
+  50% { transform: rotate(20deg) translateY(-10px); }
+  100% { transform: rotate(-20deg) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .attente { animation: none; }
+}
+
+.suite {
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: suite;
+  background: var(--tuile);
+  border-radius: 16px;
+}
+.suite li {
+  display: flex;
+  gap: 14px;
+  padding: 14px 16px;
+  counter-increment: suite;
+}
+.suite li + li { border-top: 1px solid var(--ligne); }
+.suite li::before {
+  content: counter(suite);
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--tuile-appui);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 26px;
+  text-align: center;
+}
+
+footer {
+  margin-top: auto;
+  padding-top: 32px;
+  font-size: 13px;
+  color: #48484a;
+  text-align: center;
+}

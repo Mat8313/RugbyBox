@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>RugbyBox · Wi-Fi</title>
+  <link rel="stylesheet" href="css/portail.css">
+</head>
+<body>
+<main>
+  <div class="marque">{% include "_ballon.html" %}RugbyBox</div>
+  <ol class="etapes" aria-label="Étape 1 sur 3"><li class="faite"></li><li></li><li></li></ol>
+
+  <h1>Quel est votre Wi-Fi&nbsp;?</h1>
+  <p class="sous-titre">Choisissez le réseau de la maison&nbsp;: la box s'y connectera pour suivre les matchs.</p>
+
+  {% if points %}
+  <ul class="reseaux">
+    {% for point in points %}
+    <li>
+      <a href="confirm?ssid={{ point.ssid_encoded }}&encrypted={{ point.security }}">
+        {% set force = point.strength|int if point.strength is defined else 100 %}
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 9a15 15 0 0 1 20 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity="{{ 1 if force > 66 else 0.25 }}"/>
+          <path d="M5.5 12.5a10 10 0 0 1 13 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" opacity="{{ 1 if force > 33 else 0.25 }}"/>
+          <path d="M9 16a5 5 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="12" cy="19.5" r="1.6" fill="currentColor"/>
+        </svg>
+        <span class="nom">{{ point.ssid }}</span>
+        {% if point.security == 'encrypted' %}
+        <svg viewBox="0 0 24 24" aria-label="protégé par un mot de passe"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+        {% endif %}
+        <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="vide">Aucun Wi-Fi trouvé pour l'instant.<br>Rapprochez la box de la box Internet.</p>
+  {% endif %}
+
+  <div class="actions">
+    <a href="/">↻ Actualiser la liste</a>
+  </div>
+
+  <details>
+    <summary>Votre réseau n'est pas dans la liste&nbsp;?</summary>
+    <form action="/confirm">
+      <input type="hidden" name="encrypted" value="encrypted">
+      <label for="ssid">Nom exact du réseau</label>
+      <div class="champ"><input id="ssid" name="ssid" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Ex. Livebox-1234"></div>
+      <button class="bouton discret" type="submit">Continuer</button>
+    </form>
+  </details>
+</main>
+<footer>RugbyBox</footer>
+</body>
+</html>

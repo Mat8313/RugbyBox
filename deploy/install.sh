@@ -79,6 +79,21 @@ if [ ! -f /etc/comitup.conf.avant-rugbybox ] && [ -f /etc/comitup.conf ]; then
 fi
 tr -d '\r' < "$here/comitup.conf" > /etc/comitup.conf
 chmod 644 /etc/comitup.conf
+# La page du téléphone (portail/) remplace celle de comitup, en français et
+# aux couleurs de l'app. Mêmes noms de gabarits et de champs que l'original ;
+# une copie de l'original est gardée une fois. Une mise à jour du paquet
+# comitup remettrait sa page : relancer install.sh.
+portail=$(dirname "$(dpkg -L comitup | grep '/templates/index.html$' | head -n1)")
+if [ -d "$portail" ] && [ -d "$here/portail" ]; then
+  if [ ! -d "$portail.avant-rugbybox" ]; then
+    cp -a "$portail" "$portail.avant-rugbybox"
+  fi
+  install -d "$portail/css"
+  for f in index.html confirm.html connect.html _ballon.html css/portail.css; do
+    tr -d '\r' < "$here/portail/$f" > "$portail/$f"
+    chmod 644 "$portail/$f"
+  done
+fi
 systemctl enable comitup.service
 systemctl restart comitup.service
 
