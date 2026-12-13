@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>RugbyBox · Connexion</title>
+  <link rel="stylesheet" href="css/portail.css">
+</head>
+<body>
+<main>
+  <div class="marque">{% include "_ballon.html" %}RugbyBox</div>
+  <ol class="etapes" aria-label="Étape 3 sur 3"><li class="faite"></li><li class="faite"></li><li class="faite"></li></ol>
+
+  <div class="attente">{% include "_ballon.html" %}</div>
+
+  <h1>C'est parti&nbsp;!</h1>
+  <p class="sous-titre">La box se connecte à «&nbsp;{{ ssid }}&nbsp;». La suite se passe sur son écran.</p>
+
+  <ol class="suite">
+    <li>Ce téléphone va quitter le Wi-Fi «&nbsp;RugbyBox&nbsp;» : c'est normal.</li>
+    <li>Regardez l'écran de la box&nbsp;: les matchs apparaissent en moins d'une minute.</li>
+    <li>Si la page Wi-Fi revient sur la box, le mot de passe était faux&nbsp;: rescannez le QR code.</li>
+  </ol>
+</main>
+<footer>Vous pouvez fermer cette page.</footer>
+</body>
+</html>
