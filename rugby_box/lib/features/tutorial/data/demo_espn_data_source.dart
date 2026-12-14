@@ -194,7 +194,7 @@ class DemoEspnDataSource implements EspnDataSource, EspnSummarySource {
                     'participants': [
                       {
                         'athlete': {
-                          'displayName': _player(teamId, event.minute),
+                          'displayName': _player(teamId, _scorerNumber(event)),
                         },
                       },
                     ],
@@ -344,6 +344,15 @@ class DemoEspnDataSource implements EspnDataSource, EspnSummarySource {
           },
         },
     ],
+  };
+
+  /// Le maillot de l'auteur d'un événement, toujours sur la feuille de
+  /// match : le n° 10 au pied, un trois-quarts (11 à 15) pour un essai, un
+  /// titulaire pour un carton.
+  static int _scorerNumber(_DemoEvent event) => switch (event.kind) {
+    'try' => 11 + event.minute % 5,
+    'yellow card' || 'red card' => 1 + event.minute % 15,
+    _ => 10,
   };
 
   /// Un nom de joueur inventé, toujours le même pour un club et un numéro.

@@ -17,6 +17,8 @@ const _toulouse = '25922';
 final _now = DateTime.utc(2026, 12, 13, 15, 2);
 
 void main() {
+  group('cohérence', _coherenceTests);
+
   late DemoEspnDataSource demo;
   late RugbyRepository repository;
 
@@ -183,5 +185,157 @@ void main() {
 
     expect(mapEspnLineup(summary), isNull);
     expect(mapEspnTimeline(summary), isEmpty);
+  });
+}
+
+/// Cohérence de la démo, au-delà de ce que la visite regarde : chaque
+/// chiffre affiché doit pouvoir se recalculer à partir des autres.
+void _coherenceTests() {
+  late DemoEspnDataSource demo;
+  late RugbyRepository repository;
+
+  setUp(() {
+    demo = DemoEspnDataSource(favoriteId: _toulouse, now: () => _now);
+    repository = RugbyRepository(
+      dataSource: demo,
+      competition: top14,
+      now: () => _now,
+    );
+  });
+
+  test('la phase suit la dernière minute jouée', () async {
+    final matches = await repository.fetchMatches(parisDay(_now));
+    MatchPhase? phaseOf(String id) =>
+        matches.firstWhere((m) => m.id == id).phase;
+
+    // Dernier événement à la 22e : première période ; à la 51e : seconde.
+    expect(phaseOf(demoFavoriteMatchId), MatchPhase.firstHalf);
+    expect(phaseOf('demo-direct'), MatchPhase.secondHalf);
+  });
+
+  test('le score du fil monte événement après événement', () async {
+    final timeline = mapEspnTimeline(
+      await demo.fetchSummary('270559', 'demo-direct'),
+    );
+
+    expect(
+      [for (final e in timeline) (e.homeScore, e.awayScore)],
+      [
+        (5, 0), // essai
+        (7, 0), // transformation
+        (7, 5), // essai adverse
+        (7, 5), // carton jaune : rien ne bouge
+        (10, 5), // pénalité
+        (10, 10),
+        (10, 12),
+        (15, 12),
+      ],
+    );
+    expect(
+      [for (final e in timeline) e.home],
+      [true, true, false, true, true, false, false, true],
+    );
+  });
+
+  test('les buteurs du fil sont sur la feuille de match', () async {
+    final summary = await demo.fetchSummary('270559', 'demo-direct');
+    final lineup = mapEspnLineup(summary)!;
+    final names = {
+      for (final p in [
+        ...lineup.home.starters,
+        ...lineup.home.replacements,
+        ...lineup.away.starters,
+        ...lineup.away.replacements,
+      ])
+        p.name,
+    };
+
+    for (final event in mapEspnTimeline(summary)) {
+      expect(names, contains(event.player), reason: event.clock);
+    }
+  });
+
+  test('23 joueurs différents par club, et pas les mêmes en face', () async {
+    final lineup = mapEspnLineup(
+      await demo.fetchSummary('270559', demoFavoriteMatchId),
+    )!;
+    final home = [...lineup.home.starters, ...lineup.home.replacements];
+    final away = [...lineup.away.starters, ...lineup.away.replacements];
+
+    expect(home.map((p) => p.number), [for (var n = 1; n <= 23; n++) n]);
+    expect(home.map((p) => p.name).toSet(), hasLength(23));
+    expect(
+      home
+          .map((p) => p.name)
+          .toSet()
+          .intersection(away.map((p) => p.name).toSet()),
+      isEmpty,
+    );
+  });
+
+  test(
+    'le classement : premier, dernier et un nul, chiffre par chiffre',
+    () async {
+      final rows = await repository.fetchStandings(parisDay(_now));
+      List<int> line(int index) {
+        final r = rows[index];
+        return [
+          r.won,
+          r.drawn,
+          r.lost,
+          r.pointsFor,
+          r.pointsAgainst,
+          r.triesFor!,
+          r.triesAgainst!,
+          r.tryBonus,
+          r.losingBonus,
+          r.points,
+        ];
+      }
+
+      expect(line(0), [10, 0, 1, 300, 180, 37, 22, 3, 1, 44]);
+      expect(line(5), [7, 1, 3, 255, 220, 31, 27, 2, 1, 33]);
+      expect(line(13), [1, 1, 9, 183, 284, 22, 35, 0, 3, 9]);
+    },
+  );
+
+  test('la forme : 5 matchs, une semaine d’écart, 3 victoires', () async {
+    final form = mapEspnForm(
+      await demo.fetchSummary('270559', demoFavoriteMatchId),
+    );
+    final kickoff = (await repository.fetchMatches(parisDay(_now)))
+        .firstWhere((m) => m.id == demoFavoriteMatchId)
+        .kickoffUtc;
+
+    for (final games in [form.home, form.away]) {
+      expect(
+        [for (final g in games) g.score > g.opponentScore],
+        [true, false, true, true, false],
+      );
+      expect(
+        [for (final g in games) g.atHome],
+        [true, false, true, false, true],
+      );
+      expect(
+        [for (final g in games) kickoff.difference(g.kickoffUtc).inDays],
+        [7, 14, 21, 28, 35],
+      );
+      expect(
+        [for (final g in games) (g.score, g.opponentScore)],
+        [(26, 17), (15, 22), (24, 19), (23, 20), (15, 22)],
+      );
+    }
+  });
+
+  test('le face-à-face : 3 saisons, domicile en alternance', () async {
+    final form = mapEspnForm(
+      await demo.fetchSummary('270559', demoFavoriteMatchId),
+    );
+
+    expect([for (final g in form.headToHead) g.atHome], [false, true, false]);
+    expect(
+      [for (final g in form.headToHead) (g.score, g.opponentScore)],
+      [(18, 21), (24, 13), (18, 27)],
+    );
   });
 }
