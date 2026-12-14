@@ -35,6 +35,7 @@ import 'live_lock.dart';
 import 'screen_power.dart';
 import 'splash.dart';
 import 'splash_page.dart';
+import 'stale_data_badge.dart';
 import 'touch_scroll_behavior.dart';
 
 /// Quarts de tour appliqués en portrait. flutter-pi est lancé avec `-r 90`
@@ -228,6 +229,8 @@ class _Home extends ConsumerWidget {
             ),
             if (showMockTag)
               const Positioned(left: 10, bottom: 6, child: _MockDataTag()),
+            // En bas à droite, à l'écart des points du carrousel.
+            const Positioned(right: 10, bottom: 6, child: StaleDataBadge()),
             // Au-dessus de tout : l'animation quand le favori marque.
             const Positioned.fill(child: CelebrationLayer()),
           ],
