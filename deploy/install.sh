@@ -39,7 +39,11 @@ systemctl enable rugbybox.service
 install -d -o root -g root /opt/rugbybox/updater
 updater=/opt/rugbybox/updater/rugbybox-updater
 if [ -f "$here/rugbybox-updater" ]; then
-  install -m 755 "$here/rugbybox-updater" "$updater"
+  # Copie à côté puis rename : le timer peut lancer l'updater pendant la
+  # copie, et un fichier à moitié posé (pas encore exécutable) le fait
+  # échouer (« Permission denied », vu le 14/12).
+  install -m 755 "$here/rugbybox-updater" "$updater.tmp"
+  mv "$updater.tmp" "$updater"
 else
   curl -fsSL -o "$updater.tmp" \
     https://github.com/Mat8313/RugbyBox/releases/latest/download/rugbybox-updater-arm64
@@ -100,6 +104,14 @@ systemctl restart comitup.service
 # 6. Démarrage silencieux : pas de texte de démarrage, pas de curseur sur
 #    l'écran. On ne touche cmdline.txt qu'une fois (marqueur « quiet »).
 cmdline=/boot/firmware/cmdline.txt
+# Une fois la lecture seule posée, /etc/fstab monte /boot/firmware en
+# « ro », même après « desactiver » (vu le 14/12) : on la rouvre le temps
+# des points 6 et 7.
+boot_ro=no
+if findmnt -no OPTIONS /boot/firmware | grep -q '^ro'; then
+  mount -o remount,rw /boot/firmware
+  boot_ro=yes
+fi
 if [ -f "$cmdline" ] && ! grep -q 'quiet' "$cmdline"; then
   cp "$cmdline" "$cmdline.avant-rugbybox"
   sed -i '1 s/$/ quiet loglevel=3 logo.nologo vt.global_cursor_default=0/' \
@@ -107,6 +119,17 @@ if [ -f "$cmdline" ] && ! grep -q 'quiet' "$cmdline"; then
   sed -i '1 s/console=tty1/console=tty3/' "$cmdline"
   echo "cmdline.txt modifié (copie : $cmdline.avant-rugbybox)"
 fi
+
+# 7. La comptabilité mémoire : le firmware du Pi ajoute
+#    « cgroup_disable=memory », et les limites MemoryHigh / MemoryMax de
+#    rugbybox.service seraient ignorées. Le dernier mot gagne : on ajoute
+#    « cgroup_enable=memory » en fin de ligne.
+if [ -f "$cmdline" ] && ! grep -q 'cgroup_enable=memory' "$cmdline"; then
+  sed -i '1 s/$/ cgroup_enable=memory/' "$cmdline"
+  echo "cmdline.txt : comptabilité mémoire activée"
+fi
+sync
+[ "$boot_ro" = no ] || mount -o remount,ro /boot/firmware || true
 
 echo "Installé. Déployer une version depuis le PC avec deploy.ps1,"
 echo "puis : sudo reboot"

@@ -32,6 +32,15 @@ StateDirectory=rugbybox
 ExecStart=/opt/rugbybox/current/run.sh
 Restart=always
 RestartSec=5
+# Garde-fou contre une fuite de mémoire (l'app prend ~150 Mo sur 1 Go).
+# Au-delà de MemoryHigh, le noyau la freine et lui reprend des pages ; à
+# MemoryMax, il la tue et Restart la relance. Sans MemorySwapMax, une fuite
+# remplirait d'abord tout le zram. Il faut « cgroup_enable=memory » dans
+# cmdline.txt (posé par install.sh) : le noyau du Pi coupe sinon la
+# comptabilité mémoire, et ces trois lignes ne font rien.
+MemoryHigh=300M
+MemoryMax=400M
+MemorySwapMax=100M
 
 [Install]
 WantedBy=multi-user.target

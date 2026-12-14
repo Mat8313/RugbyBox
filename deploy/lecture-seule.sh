@@ -97,6 +97,17 @@ activer() {
   for entry in $PERSISTENT; do
     mountpoint -q "${entry%%:*}" || die "${entry%%:*} n'est pas sur /data"
   done
+  # Le swap par défaut de Pi OS (« zram+file ») vide le zram dans /var/swap,
+  # et son service dépend de systemd-remount-fs, qui échoue sous la vitre :
+  # sans ce réglage, pas de zram du tout (vu le 14/12). Le zram seul suffit,
+  # et /var/swap (900 Mo) ne sert plus.
+  install -d /etc/rpi/swap.conf.d
+  cat > /etc/rpi/swap.conf.d/rugbybox.conf <<'EOF'
+# rugbybox : zram seul, sans fichier sur la carte (lecture seule).
+[Main]
+Mechanism=zram
+EOF
+  rm -f /var/swap
   # Installe overlayroot et ajoute « overlayroot=tmpfs » à cmdline.txt.
   raspi-config nonint do_overlayfs 0
   # Par défaut, overlayroot met aussi /data sous la vitre (en RAM) : tout ce
