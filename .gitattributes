@@ -3,3 +3,4 @@
 *.service text eol=lf
 *.timer text eol=lf
 *.conf text eol=lf
+rugby_box/test/features/tutorial/data/demo_snapshot.txt text eol=lf
