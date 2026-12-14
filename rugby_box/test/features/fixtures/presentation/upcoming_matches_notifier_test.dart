@@ -1,14 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/core/data/data_providers.dart';
 import 'package:rugby_box/core/data/rugby_repository.dart';
+import 'package:rugby_box/core/domain/competition.dart';
+import 'package:rugby_box/core/domain/match.dart';
+import 'package:rugby_box/core/domain/team.dart';
 import 'package:rugby_box/core/time/clock_sync.dart';
 import 'package:rugby_box/core/time/paris_time.dart';
 import 'package:rugby_box/features/fixtures/presentation/upcoming_matches_notifier.dart';
+import 'package:rugby_box/features/settings/domain/settings.dart';
+import 'package:rugby_box/features/settings/presentation/settings_notifier.dart';
 
 import '../../../support/daily_data_source.dart';
 
 void main() {
+  group('nextRoundsProvider', _nextRoundsTests);
+
   /// Jeudi 10/12/2026, 23 h 30 à Paris : encore le 10 à Paris, déjà le 10
   /// en UTC aussi (22 h 30). Le lendemain à Paris est le 11.
   final nowUtc = DateTime.utc(2026, 12, 10, 22, 30);
@@ -123,4 +131,51 @@ Future<List<String>> _matchesOf(DailyDataSource source, String name) async {
   final repository = RugbyRepository(dataSource: single, competition: top14);
   final matches = await repository.fetchMatches(DateTime.utc(2026, 1, 1));
   return [for (final match in matches) match.id];
+}
+
+class _FixedUpcoming extends UpcomingMatchesNotifier {
+  _FixedUpcoming(this.matches);
+
+  final List<Match> matches;
+
+  @override
+  Future<List<Match>> build() async => matches;
+}
+
+void _nextRoundsTests() {
+  final champions = competitionById('271937')!;
+  Match game(String id, Competition competition, String home) => Match(
+    id: id,
+    competition: competition,
+    kickoffUtc: DateTime.utc(2026, 12, 12, 15),
+    status: MatchStatus.planned,
+    homeTeam: Team(id: home, name: home, shortName: home),
+    awayTeam: const Team(id: 'x', name: 'x', shortName: 'x'),
+  );
+
+  test('suit les compétitions suivies et le favori des réglages', () async {
+    final container = ProviderContainer.test(
+      overrides: [
+        upcomingMatchesProvider.overrideWith(
+          () => _FixedUpcoming([
+            game('1', champions, 'fav'),
+            game('2', top14, 'h'),
+          ]),
+        ),
+        initialSettingsProvider.overrideWithValue(
+          Settings(
+            favoriteTeamId: 'fav',
+            followedCompetitionIds: {top14.id, champions.id},
+          ),
+        ),
+      ],
+    );
+    container.listen(nextRoundsProvider, (_, _) {});
+    await container.read(upcomingMatchesProvider.future);
+
+    final next = container.read(nextRoundsProvider).value!;
+
+    expect(next.rounds.map((r) => r.competition), [top14, champions]);
+    expect(next.start, 1);
+  });
 }

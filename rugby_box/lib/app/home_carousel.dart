@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/ui/carousel_hold.dart';
+
+export '../core/ui/carousel_hold.dart';
+
 /// Le carrousel de l'écran d'accueil : les pages défilent toutes seules, et
 /// on peut aussi les faire glisser au doigt.
 ///
@@ -49,7 +53,8 @@ class HomeCarousel extends StatefulWidget {
   /// La page gardée à l'écran, ou `null` pour tourner.
   final int? lockedIndex;
 
-  /// Après un glissement à la main, délai avant le retour à [lockedIndex].
+  /// Après un glissement à la main, délai avant le retour à [lockedIndex] ;
+  /// après un [CarouselHold], délai avant de reprendre la rotation.
   final Duration resumeLockAfter;
 
   /// Rien ne bouge tout seul.
@@ -115,6 +120,24 @@ class _HomeCarouselState extends State<HomeCarousel> {
     });
   }
 
+  /// Une page a été touchée : on y reste [HomeCarousel.resumeLockAfter],
+  /// puis tout reprend (page suivante, ou retour à la page gardée).
+  bool _hold(CarouselHold _) {
+    _timer?.cancel();
+    if (widget.frozen) return true;
+    _timer = Timer(
+      widget.resumeLockAfter,
+      _target != null
+          ? _goToLocked
+          : () {
+              if (_controller.hasClients) {
+                _controller.nextPage(duration: _slide, curve: _curve);
+              }
+            },
+    );
+    return true;
+  }
+
   /// Va à la page gardée, dans le même tour de la boucle que la page
   /// affichée (au plus quelques pages à traverser).
   void _goToLocked() {
@@ -140,14 +163,17 @@ class _HomeCarouselState extends State<HomeCarousel> {
 
     return Stack(
       children: [
-        PageView.builder(
-          controller: _controller,
-          onPageChanged: (index) {
-            setState(() => _current = index % count);
-            _restartTimer();
-            widget.onPageShown?.call(index % count);
-          },
-          itemBuilder: (_, index) => widget.pages[index % count],
+        NotificationListener<CarouselHold>(
+          onNotification: _hold,
+          child: PageView.builder(
+            controller: _controller,
+            onPageChanged: (index) {
+              setState(() => _current = index % count);
+              _restartTimer();
+              widget.onPageShown?.call(index % count);
+            },
+            itemBuilder: (_, index) => widget.pages[index % count],
+          ),
         ),
         Positioned(
           left: 0,

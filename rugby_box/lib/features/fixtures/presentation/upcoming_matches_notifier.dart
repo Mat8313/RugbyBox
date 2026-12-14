@@ -6,6 +6,8 @@ import '../../../core/data/multi_competition.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/time/clock_sync.dart';
 import '../../../core/time/paris_time.dart';
+import '../../favorite/presentation/favorite_providers.dart';
+import '../../settings/presentation/settings_notifier.dart';
 import '../domain/next_round.dart';
 import 'matches_notifier.dart';
 
@@ -21,10 +23,17 @@ final upcomingMatchesProvider =
       retry: retryMatches,
     );
 
-/// Les matchs de la prochaine journée, tirés des matchs à venir.
-final nextRoundProvider = Provider<AsyncValue<List<Match>>>(
-  (ref) => ref.watch(upcomingMatchesProvider).whenData(nextRound),
-);
+/// La prochaine journée de chaque compétition suivie, tirée des matchs à
+/// venir, et celle à montrer d'abord (voir [nextRounds]).
+final nextRoundsProvider = Provider<AsyncValue<NextRounds>>((ref) {
+  final order = ref.watch(followedCompetitionsProvider);
+  final favoriteId = ref.watch(favoriteTeamIdProvider);
+  return ref
+      .watch(upcomingMatchesProvider)
+      .whenData(
+        (upcoming) => nextRounds(upcoming, order, favoriteId: favoriteId),
+      );
+});
 
 /// Combien de jours on regarde après aujourd'hui. Deux semaines : entre
 /// deux journées de Top 14 peut tomber un week-end de coupe d'Europe (vu

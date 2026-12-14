@@ -38,6 +38,8 @@ Future<void> _wait(WidgetTester tester, Duration duration) async {
 }
 
 void main() {
+  group('CarouselHold', _holdTests);
+
   testWidgets('sans verrou, les pages défilent toutes seules', (tester) async {
     await tester.pumpWidget(_carousel());
     expect(_shown(tester), 'Page 0');
@@ -146,5 +148,39 @@ void main() {
 
       expect(_shown(tester), 'Page 2');
     });
+  });
+}
+
+void _holdTests() {
+  Widget holdable() => MaterialApp(
+    home: HomeCarousel(
+      interval: _interval,
+      resumeLockAfter: _resume,
+      pages: [
+        for (var i = 0; i < 3; i++)
+          Builder(
+            builder: (context) => Center(
+              child: GestureDetector(
+                onTap: () => const CarouselHold().dispatch(context),
+                child: Text('Page $i'),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  testWidgets('un appui dans une page la retient', (tester) async {
+    await tester.pumpWidget(holdable());
+
+    await tester.pump(_interval - _margin);
+    await tester.tap(find.text('Page 0'));
+    // Le tic d'origine serait passé : la page reste.
+    await _wait(tester, _resume - _margin);
+    expect(_shown(tester), 'Page 0');
+
+    // Puis la rotation reprend.
+    await _wait(tester, _margin * 2);
+    expect(_shown(tester), 'Page 1');
   });
 }

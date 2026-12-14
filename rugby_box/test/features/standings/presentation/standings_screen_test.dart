@@ -174,7 +174,9 @@ void main() {
     await tester.pump();
 
     expect(find.byType(StandingTile), findsNWidgets(6));
-    expect(find.text('Poule 2 · Saison 2026-27'), findsOneWidget);
+    // Le nom de la poule est dans son onglet, la saison dans l'en-tête.
+    expect(find.text('Saison 2026-27'), findsOneWidget);
+    expect(find.text('Poule 2'), findsOneWidget);
     expect(find.text('Stade Rochelais'), findsOneWidget);
     final lefts = {
       for (final tile in tester.widgetList(find.byType(StandingTile)))
@@ -379,31 +381,46 @@ void main() {
       expect(find.textContaining('Poule 2'), findsOneWidget);
     });
 
-    testWidgets('puis les autres, une par intervalle, et on recommence', (
+    testWidgets('puis les suivantes, une par intervalle, et on recommence', (
       tester,
     ) async {
       await pumpPools(tester);
 
       await tester.pump(interval);
       await tester.pumpAndSettle();
-      expect(find.text('Club a1'), findsOneWidget);
+      expect(find.text('Club c1'), findsOneWidget);
       expect(find.text('Club 25986'), findsNothing);
 
       await tester.pump(interval);
       await tester.pumpAndSettle();
-      expect(find.text('Club c1'), findsOneWidget);
+      expect(find.text('Club a1'), findsOneWidget);
 
       await tester.pump(interval);
       await tester.pumpAndSettle();
       expect(find.text('Club 25986'), findsOneWidget);
     });
 
-    testWidgets('des points en bas disent quelle poule est affichée', (
+    testWidgets('un onglet par poule, dans l’ordre', (tester) async {
+      await pumpPools(tester);
+
+      expect(find.byKey(const ValueKey('rotating-tabs')), findsOneWidget);
+      final tabs = [
+        for (final name in ['Poule 1', 'Poule 2', 'Poule 3'])
+          tester.getTopLeft(find.text(name)).dx,
+      ];
+      expect(tabs, orderedEquals([...tabs]..sort()));
+    });
+
+    testWidgets('un appui sur un onglet montre sa poule tout de suite', (
       tester,
     ) async {
       await pumpPools(tester);
 
-      expect(find.byKey(const ValueKey('pool-dots')), findsOneWidget);
+      await tester.tap(find.text('Poule 3'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Club c1'), findsOneWidget);
+      expect(find.text('Club 25986'), findsNothing);
     });
 
     testWidgets('un classement unique ne tourne pas', (tester) async {
@@ -413,7 +430,7 @@ void main() {
       await _pumpScreen(tester, await _realStandings(tester));
       await tester.pump();
 
-      expect(find.byKey(const ValueKey('pool-dots')), findsNothing);
+      expect(find.byKey(const ValueKey('rotating-tabs')), findsNothing);
     });
   });
 }

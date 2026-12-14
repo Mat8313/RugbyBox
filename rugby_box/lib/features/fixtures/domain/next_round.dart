@@ -1,3 +1,4 @@
+import '../../../core/domain/competition.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/time/paris_time.dart';
 
@@ -27,4 +28,49 @@ List<Match> nextRound(List<Match> upcoming) {
               roundSpanDays)
         match,
   ];
+}
+
+/// La prochaine journée d'une compétition.
+typedef CompetitionRound = ({Competition competition, List<Match> matches});
+
+/// Les prochaines journées, une par compétition, et celle à montrer
+/// d'abord ([start], un index dans [rounds]).
+typedef NextRounds = ({List<CompetitionRound> rounds, int start});
+
+/// La prochaine journée de chaque compétition de [order] qui a un match
+/// dans [upcoming], dans l'ordre de [order].
+///
+/// Chaque compétition a sa propre journée : une coupe le vendredi ne mange
+/// pas le Top 14 du samedi. On commence par la journée où joue le favori,
+/// sinon par celle qui commence le plus tôt.
+NextRounds nextRounds(
+  List<Match> upcoming,
+  List<Competition> order, {
+  required String favoriteId,
+}) {
+  final rounds = <CompetitionRound>[
+    for (final competition in order)
+      if (nextRound([
+            for (final match in upcoming)
+              if (match.competition.id == competition.id) match,
+          ])
+          case final matches when matches.isNotEmpty)
+        (competition: competition, matches: matches),
+  ];
+
+  bool hasFavorite(CompetitionRound round) => round.matches.any(
+    (m) => m.homeTeam.id == favoriteId || m.awayTeam.id == favoriteId,
+  );
+  final favorite = rounds.indexWhere(hasFavorite);
+  if (favorite >= 0) return (rounds: rounds, start: favorite);
+
+  var soonest = 0;
+  for (var i = 1; i < rounds.length; i++) {
+    if (rounds[i].matches.first.kickoffUtc.isBefore(
+      rounds[soonest].matches.first.kickoffUtc,
+    )) {
+      soonest = i;
+    }
+  }
+  return (rounds: rounds, start: soonest);
 }

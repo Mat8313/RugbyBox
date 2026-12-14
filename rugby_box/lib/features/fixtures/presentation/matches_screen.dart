@@ -10,6 +10,7 @@ import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/centered_message.dart';
 import '../../../core/ui/club_badge.dart';
 import '../../../core/ui/match_labels.dart';
+import '../../../core/ui/rotating_tabs.dart';
 import '../../favorite/presentation/favorite_providers.dart';
 import '../../match/presentation/match_page.dart';
 import '../../tutorial/presentation/tutorial_anchor.dart';
@@ -18,16 +19,20 @@ import 'upcoming_matches_notifier.dart';
 
 /// Le titre de la page : « Matchs du jour », ou la prochaine journée et
 /// son jour quand on la montre à la place (aucun match aujourd'hui).
+/// Plusieurs compétitions : « Prochaines journées », chacune dans son
+/// onglet, ses jours sur les cartes.
 ///
 /// Dans le titre plutôt qu'au-dessus de la liste : une journée de 7 matchs
 /// garde toute la hauteur et tient sans défiler.
 final matchesTitleProvider = Provider<String>((ref) {
   const today = 'Matchs du jour';
   if (ref.watch(matchesProvider) case AsyncData(value: [])) {
-    final round = ref.watch(nextRoundProvider).value ?? const [];
-    if (round.isEmpty) return today;
+    final rounds = ref.watch(nextRoundsProvider).value?.rounds ?? const [];
+    if (rounds.isEmpty) return today;
+    if (rounds.length > 1) return 'Prochaines journées';
+    final first = rounds.single.matches.first;
     final nowUtc = ref.watch(clockProvider)();
-    return 'Prochaine journée · ${longDayLabel(round.first.kickoffUtc, nowUtc)}';
+    return 'Prochaine journée · ${longDayLabel(first.kickoffUtc, nowUtc)}';
   }
   return today;
 });
@@ -69,28 +74,32 @@ class MatchesScreen extends ConsumerWidget {
   }
 }
 
-/// Pas de match aujourd'hui : on montre la prochaine journée si on la
-/// connaît, sinon un simple message (jamais de roue : il n'y a rien à
-/// attendre pour aujourd'hui).
+/// Pas de match aujourd'hui : on montre la prochaine journée de chaque
+/// compétition, un onglet chacune, sinon un simple message (jamais de
+/// roue : il n'y a rien à attendre pour aujourd'hui).
 class _NoMatchToday extends ConsumerWidget {
   const _NoMatchToday();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final round = ref.watch(nextRoundProvider).value ?? const [];
-    if (round.isEmpty) {
+    final next = ref.watch(nextRoundsProvider).value;
+    if (next == null || next.rounds.isEmpty) {
       return const CenteredMessage('Pas de match aujourd’hui.');
     }
 
     final favoriteId = ref.watch(favoriteTeamIdProvider);
     final accent = ref.watch(favoriteAccentProvider) ?? AppColors.highlight;
 
-    // Le jour est dans le titre de la page (matchesTitleProvider).
-    return _MatchList(
-      round,
-      favoriteId: favoriteId,
-      accent: accent,
-      showDay: true,
+    // Le jour est sur les cartes (et dans le titre pour une seule journée).
+    return RotatingTabs(
+      labels: [for (final round in next.rounds) round.competition.name],
+      start: next.start,
+      builder: (index) => _MatchList(
+        next.rounds[index].matches,
+        favoriteId: favoriteId,
+        accent: accent,
+        showDay: true,
+      ),
     );
   }
 }
@@ -123,7 +132,8 @@ class _MatchList extends StatelessWidget {
       builder: (context, constraints) {
         // Étroit (portrait) : chaque match sur deux lignes, une par équipe.
         final compact = constraints.maxWidth < 600;
-        final (minHeight, maxHeight) = compact ? (84.0, 118.0) : (46.0, 72.0);
+        // 40 en paysage : 7 matchs tiennent sous les onglets des journées.
+        final (minHeight, maxHeight) = compact ? (84.0, 118.0) : (40.0, 72.0);
         final count = matches.length;
         final share = (constraints.maxHeight - _gap * (count - 1)) / count;
         final height = math.min(share, maxHeight);

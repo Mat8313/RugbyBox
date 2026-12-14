@@ -24,16 +24,16 @@ List<Competition> standingsCompetitions(
   ];
 }
 
-/// Le classement découpé en groupes à montrer l'un après l'autre : tout
-/// un classement unique ; pour des poules, chaque poule, en commençant par
-/// celle du favori, sinon celle de la France, sinon la première. Les
-/// autres suivent dans l'ordre.
-List<List<StandingRow>> standingGroups(
-  List<StandingRow> rows,
-  String favoriteId,
-) {
-  if (rows.isEmpty) return const [];
-  if (rows.first.group == null) return [rows];
+/// Les groupes d'un classement, et celui à montrer d'abord ([start], un
+/// index dans [groups]).
+typedef StandingPools = ({List<List<StandingRow>> groups, int start});
+
+/// Le classement découpé en groupes, dans l'ordre des poules : tout un
+/// classement unique ; pour des poules, chaque poule. On commence par celle
+/// du favori, sinon celle de la France, sinon la première.
+StandingPools standingPools(List<StandingRow> rows, String favoriteId) {
+  if (rows.isEmpty) return (groups: const [], start: 0);
+  if (rows.first.group == null) return (groups: [rows], start: 0);
 
   final names = <String?>[];
   for (final row in rows) {
@@ -41,15 +41,18 @@ List<List<StandingRow>> standingGroups(
   }
   String? groupOf(String teamId) =>
       rows.where((row) => row.team.id == teamId).firstOrNull?.group;
-  final first = groupOf(favoriteId) ?? groupOf(franceTeamId) ?? names.first;
+  final first = groupOf(favoriteId) ?? groupOf(franceTeamId);
 
-  return [
-    for (final name in [first, ...names.where((n) => n != first)])
-      [
-        for (final row in rows)
-          if (row.group == name) row,
-      ],
-  ];
+  return (
+    groups: [
+      for (final name in names)
+        [
+          for (final row in rows)
+            if (row.group == name) row,
+        ],
+    ],
+    start: first == null ? 0 : names.indexOf(first),
+  );
 }
 
 /// La ligne de [teamId] et ses voisines dans sa poule : [radius] au-dessus

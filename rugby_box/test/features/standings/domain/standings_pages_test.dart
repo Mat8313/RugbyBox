@@ -58,7 +58,7 @@ void main() {
     });
   });
 
-  group('standingGroups', () {
+  group('standingPools', () {
     List<List<String>> ids(List<List<StandingRow>> groups) => [
       for (final group in groups) [for (final row in group) row.team.id],
     ];
@@ -66,68 +66,80 @@ void main() {
     test('un classement unique : un seul groupe, en entier', () {
       final rows = [_row('a'), _row('b')];
 
-      expect(standingGroups(rows, 'b'), [rows]);
+      final pools = standingPools(rows, 'b');
+
+      expect(pools.groups, [rows]);
+      expect(pools.start, 0);
     });
 
-    test(
-      'des poules : celle du favori d’abord, puis les autres dans l’ordre',
-      () {
-        final rows = [
-          _row('a', group: 'Poule 1'),
-          _row('b', group: 'Poule 2'),
-          _row('fav', group: 'Poule 3'),
-          _row('c', group: 'Poule 3', rank: 2),
-          _row('d', group: 'Poule 4'),
-        ];
+    test('des poules : dans leur ordre, en commençant par celle du favori', () {
+      final rows = [
+        _row('a', group: 'Poule 1'),
+        _row('b', group: 'Poule 2'),
+        _row('fav', group: 'Poule 3'),
+        _row('c', group: 'Poule 3', rank: 2),
+        _row('d', group: 'Poule 4'),
+      ];
 
-        expect(ids(standingGroups(rows, 'fav')), [
-          ['fav', 'c'],
-          ['a'],
-          ['b'],
-          ['d'],
-        ]);
-      },
-    );
+      final pools = standingPools(rows, 'fav');
+
+      expect(ids(pools.groups), [
+        ['a'],
+        ['b'],
+        ['fav', 'c'],
+        ['d'],
+      ]);
+      expect(pools.start, 2);
+    });
 
     test('sans le favori : la poule de la France d’abord', () {
       // '9' : l'id ESPN du XV de France.
       final rows = [_row('a', group: 'Poule A'), _row('9', group: 'Poule B')];
 
-      expect(ids(standingGroups(rows, 'fav')), [
-        ['9'],
-        ['a'],
-      ]);
+      expect(standingPools(rows, 'fav').start, 1);
     });
 
-    test('ni l’un ni l’autre : l’ordre des poules', () {
+    test('le favori passe avant la France', () {
+      final rows = [_row('9', group: 'Poule A'), _row('fav', group: 'Poule B')];
+
+      expect(standingPools(rows, 'fav').start, 1);
+    });
+
+    test('ni l’un ni l’autre : la première poule', () {
       final rows = [
         _row('a', group: 'Poule 1'),
         _row('b', group: 'Poule 2'),
         _row('c', group: 'Poule 1', rank: 2),
       ];
 
-      expect(ids(standingGroups(rows, 'fav')), [
+      final pools = standingPools(rows, 'fav');
+
+      expect(ids(pools.groups), [
         ['a', 'c'],
         ['b'],
       ]);
+      expect(pools.start, 0);
     });
 
     test('chaque poule une seule fois, même avec plusieurs équipes', () {
-      final groups = standingGroups([
+      final pools = standingPools([
         _row('a', group: 'Poule 1'),
         _row('b', group: 'Poule 1'),
         _row('c', group: 'Poule 2'),
         _row('d', group: 'Poule 2'),
       ], 'x');
 
-      expect(groups.map((g) => g.map((r) => r.team.id)), [
+      expect(ids(pools.groups), [
         ['a', 'b'],
         ['c', 'd'],
       ]);
     });
 
     test('rien à montrer sans ligne', () {
-      expect(standingGroups(const [], 'fav'), isEmpty);
+      final pools = standingPools(const [], 'fav');
+
+      expect(pools.groups, isEmpty);
+      expect(pools.start, 0);
     });
   });
 

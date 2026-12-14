@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +8,7 @@ import '../../../core/ui/app_colors.dart';
 import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/centered_message.dart';
 import '../../../core/ui/club_badge.dart';
+import '../../../core/ui/rotating_tabs.dart';
 import '../../favorite/presentation/favorite_providers.dart';
 import '../../team/presentation/team_page.dart';
 import '../../tutorial/presentation/tutorial_anchor.dart';
@@ -27,7 +26,8 @@ const maxSingleColumnRows = 8;
 /// ([liveStandingsProvider]) remplace l'officiel.
 ///
 /// Des poules tournent toutes seules, une toutes les [poolInterval] : celle
-/// du favori d'abord (voir [standingGroups]).
+/// du favori d'abord (voir [standingPools]), avec un onglet par poule
+/// pour y aller directement.
 class StandingsScreen extends ConsumerWidget {
   const StandingsScreen({
     super.key,
@@ -53,13 +53,12 @@ class StandingsScreen extends ConsumerWidget {
       AsyncValue(value: []) => const CenteredMessage(
         'Classement pas encore publié.',
       ),
-      AsyncValue(:final value?) => _PoolRotation(
-        groups: standingGroups(
+      AsyncValue(:final value?) => _pools(
+        standingPools(
           live == null ? value : [for (final s in live) s.row],
           favoriteId,
         ),
-        interval: poolInterval,
-        builder: (rows) => _StandingsTable(
+        (rows) => _StandingsTable(
           rows,
           live: live == null ? null : {for (final s in live) s.row.team.id: s},
           competition: competition,
@@ -78,83 +77,17 @@ class StandingsScreen extends ConsumerWidget {
       ),
     };
   }
-}
 
-/// Montre les groupes l'un après l'autre, un toutes les [interval], avec
-/// des points dessous. Un seul groupe : pas de rotation, pas de points.
-class _PoolRotation extends StatefulWidget {
-  const _PoolRotation({
-    required this.groups,
-    required this.interval,
-    required this.builder,
-  });
-
-  final List<List<StandingRow>> groups;
-  final Duration interval;
-  final Widget Function(List<StandingRow> rows) builder;
-
-  @override
-  State<_PoolRotation> createState() => _PoolRotationState();
-}
-
-class _PoolRotationState extends State<_PoolRotation> {
-  var _index = 0;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(widget.interval, (_) {
-      if (widget.groups.length > 1) {
-        setState(() => _index = (_index + 1) % widget.groups.length);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final count = widget.groups.length;
-    // Moins de poules qu'avant (classement rechargé) : on reste dedans.
-    final index = _index % count;
-    final table = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 400),
-      child: KeyedSubtree(
-        key: ValueKey(index),
-        child: widget.builder(widget.groups[index]),
-      ),
-    );
-    if (count == 1) return table;
-
-    final muted = BoxPalette.of(context).muted;
-    return Column(
-      children: [
-        Expanded(child: table),
-        const SizedBox(height: 6),
-        Row(
-          key: const ValueKey('pool-dots'),
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < count; i++)
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: i == index ? muted : muted.withValues(alpha: 0.3),
-                ),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
+  /// Les poules en onglets, celle du favori d'abord (voir [standingPools]).
+  Widget _pools(
+    StandingPools pools,
+    Widget Function(List<StandingRow> rows) table,
+  ) => RotatingTabs(
+    labels: [for (final rows in pools.groups) rows.first.group ?? ''],
+    start: pools.start,
+    interval: poolInterval,
+    builder: (index) => table(pools.groups[index]),
+  );
 }
 
 /// Le tableau entier, sans défilement : en paysage, deux colonnes de 7 ; en
@@ -185,11 +118,11 @@ class _StandingsTable extends StatelessWidget {
     final seasons = competition.crossesNewYear
         ? 'Saison ${season - 1}-${season % 100}'
         : 'Saison $season';
-    final group = rows.first.group;
     // En direct, la saison ne dit rien d'utile : on dit plutôt que ce
     // classement n'est pas encore le vrai.
     final when = live == null ? seasons : 'Provisoire · en direct';
-    final seasonLabel = group == null ? when : '$group · $when';
+    // Le nom de la poule est dans son onglet.
+    final seasonLabel = when;
 
     Widget column(List<StandingRow> part, String title) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

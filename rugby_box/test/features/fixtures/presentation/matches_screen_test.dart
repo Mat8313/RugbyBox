@@ -11,6 +11,7 @@ import 'package:rugby_box/core/domain/competition.dart';
 import 'package:rugby_box/core/domain/match.dart';
 import 'package:rugby_box/core/domain/team.dart';
 import 'package:rugby_box/core/time/clock_sync.dart';
+import 'package:rugby_box/features/fixtures/domain/next_round.dart';
 import 'package:rugby_box/features/fixtures/presentation/matches_notifier.dart';
 import 'package:rugby_box/features/fixtures/presentation/matches_screen.dart';
 import 'package:rugby_box/features/fixtures/presentation/upcoming_matches_notifier.dart';
@@ -31,15 +32,15 @@ class _NoSummary implements EspnSummarySource {
 Future<void> _pumpScreen(
   WidgetTester tester,
   EspnDataSource source, {
-  List<Match>? nextRound,
+  NextRounds? nextRounds,
 }) {
   return tester.pumpWidget(
     ProviderScope(
       overrides: [
         espnDataSourceProvider.overrideWithValue(source),
         espnSummarySourceProvider.overrideWithValue(const _NoSummary()),
-        if (nextRound != null) ...[
-          nextRoundProvider.overrideWithValue(AsyncData(nextRound)),
+        if (nextRounds != null) ...[
+          nextRoundsProvider.overrideWithValue(AsyncData(nextRounds)),
           // Jeudi 10/12/2026 à Paris.
           clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 10, 19)),
         ],
@@ -48,6 +49,12 @@ Future<void> _pumpScreen(
     ),
   );
 }
+
+/// Une seule prochaine journée, celle de la compétition de ses matchs.
+NextRounds _single(List<Match> matches) => (
+  rounds: [(competition: matches.first.competition, matches: matches)],
+  start: 0,
+);
 
 void main() {
   testWidgets('Affiche une roue pendant le chargement', (tester) async {
@@ -136,7 +143,7 @@ void main() {
     await _pumpScreen(
       tester,
       MemoryDataSource(emptyDay, standings),
-      nextRound: [
+      nextRounds: _single([
         // Samedi 12 à 16 h 35 et dimanche 13 à 21 h, heure de Paris.
         match(
           '1',
@@ -145,7 +152,7 @@ void main() {
           'Racing 92',
         ),
         match('2', DateTime.utc(2026, 12, 13, 20), 'Castres', 'Pau'),
-      ],
+      ]),
     );
     await tester.pump();
 
@@ -156,42 +163,77 @@ void main() {
     expect(find.text('Pas de match aujourd’hui.'), findsNothing);
   });
 
-  group('nom de la compétition sur les cartes', () {
+  group('une journée par compétition', () {
+    final champions = competitionById('271937')!;
+
     Match match(String id, Competition competition) => Match(
       id: id,
       competition: competition,
       kickoffUtc: DateTime.utc(2026, 12, 12, 15, 35),
       status: MatchStatus.planned,
-      homeTeam: Team(id: 'h$id', name: 'H$id', shortName: 'H$id'),
+      homeTeam: Team(id: 'h$id', name: 'Hôte $id', shortName: 'H$id'),
       awayTeam: Team(id: 'a$id', name: 'A$id', shortName: 'A$id'),
     );
 
-    Future<void> pumpRound(WidgetTester tester, List<Match> round) async {
+    Future<void> pumpRounds(WidgetTester tester, NextRounds rounds) async {
       await _pumpScreen(
         tester,
         const MemoryDataSource(
           EspnScoreboardDto(events: []),
           EspnStandingsDto(children: []),
         ),
-        nextRound: round,
+        nextRounds: rounds,
       );
       await tester.pump();
     }
 
-    testWidgets('affiché quand les compétitions se mélangent', (tester) async {
-      await pumpRound(tester, [
-        match('1', top14),
-        match('2', competitionById('271937')!),
-      ]);
+    NextRounds both({int start = 0}) => (
+      rounds: [
+        (competition: top14, matches: [match('1', top14), match('2', top14)]),
+        (competition: champions, matches: [match('3', champions)]),
+      ],
+      start: start,
+    );
 
-      expect(find.text('TOP 14'), findsOneWidget);
-      expect(find.text('CHAMPIONS CUP'), findsOneWidget);
+    testWidgets('un onglet par compétition', (tester) async {
+      await pumpRounds(tester, both());
+
+      expect(find.text('Top 14'), findsOneWidget);
+      expect(find.text('Champions Cup'), findsOneWidget);
     });
 
-    testWidgets('caché pour une seule compétition', (tester) async {
-      await pumpRound(tester, [match('1', top14), match('2', top14)]);
+    testWidgets('commence par la journée choisie, seule à l’écran', (
+      tester,
+    ) async {
+      await pumpRounds(tester, both(start: 1));
+
+      expect(find.text('Hôte 3'), findsOneWidget);
+      expect(find.text('Hôte 1'), findsNothing);
+    });
+
+    testWidgets('un appui sur un onglet montre sa journée', (tester) async {
+      await pumpRounds(tester, both());
+
+      await tester.tap(find.text('Champions Cup'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hôte 3'), findsOneWidget);
+      expect(find.text('Hôte 1'), findsNothing);
+    });
+
+    testWidgets('pas de nom de compétition sur les cartes : l’onglet le dit', (
+      tester,
+    ) async {
+      await pumpRounds(tester, both());
 
       expect(find.text('TOP 14'), findsNothing);
+    });
+
+    testWidgets('une seule compétition : pas d’onglet', (tester) async {
+      await pumpRounds(tester, _single([match('1', top14)]));
+
+      expect(find.text('Top 14'), findsNothing);
+      expect(find.text('Hôte 1'), findsOneWidget);
     });
   });
 
@@ -209,12 +251,20 @@ void main() {
     /// Le titre quand les matchs du jour sont ce que rend [today].
     Future<String> titleWith(
       Future<List<Match>> Function() today,
-      List<Match> round,
+      List<List<Match>> rounds,
     ) async {
       final container = ProviderContainer.test(
         overrides: [
           matchesProvider.overrideWith(() => _FixedMatches(today)),
-          nextRoundProvider.overrideWithValue(AsyncData(round)),
+          nextRoundsProvider.overrideWithValue(
+            AsyncData((
+              rounds: [
+                for (final round in rounds)
+                  (competition: round.first.competition, matches: round),
+              ],
+              start: 0,
+            )),
+          ),
           clockProvider.overrideWithValue(() => nowUtc),
         ],
       );
@@ -225,15 +275,33 @@ void main() {
 
     test('« Matchs du jour » quand il y en a', () async {
       expect(
-        await titleWith(() async => [saturday], [saturday]),
+        await titleWith(() async => [saturday], [
+          [saturday],
+        ]),
         'Matchs du jour',
       );
     });
 
     test('la prochaine journée et son jour quand il n’y en a pas', () async {
       expect(
-        await titleWith(() async => [], [saturday]),
+        await titleWith(() async => [], [
+          [saturday],
+        ]),
         'Prochaine journée · Samedi 12 décembre',
+      );
+    });
+
+    test('plusieurs compétitions : « Prochaines journées »', () async {
+      final cup = saturday.copyWith(
+        id: '2',
+        competition: competitionById('271937')!,
+      );
+      expect(
+        await titleWith(() async => [], [
+          [saturday],
+          [cup],
+        ]),
+        'Prochaines journées',
       );
     });
 
@@ -243,11 +311,15 @@ void main() {
 
     test('« Matchs du jour » pendant le chargement ou une panne', () async {
       expect(
-        await titleWith(() => Completer<List<Match>>().future, [saturday]),
+        await titleWith(() => Completer<List<Match>>().future, [
+          [saturday],
+        ]),
         'Matchs du jour',
       );
       expect(
-        await titleWith(() => Future.error(Exception('réseau')), [saturday]),
+        await titleWith(() => Future.error(Exception('réseau')), [
+          [saturday],
+        ]),
         'Matchs du jour',
       );
     });

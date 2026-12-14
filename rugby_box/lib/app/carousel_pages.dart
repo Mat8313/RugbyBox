@@ -58,10 +58,10 @@ final carouselSlotsProvider = Provider<List<int>>((ref) {
       else
         switch (competitions[id]) {
           null => 1,
-          final competition => switch (standingGroups(
+          final competition => switch (standingPools(
             ref.watch(standingsProvider(competition)).value ?? const [],
             favoriteId,
-          ).length) {
+          ).groups.length) {
             0 => 1,
             final groups => groups,
           },
