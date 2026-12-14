@@ -39,9 +39,10 @@ import 'touch_scroll_behavior.dart';
 
 /// Quarts de tour appliqués en portrait. flutter-pi est lancé avec `-r 90`
 /// (paysage) ; c'est l'app qui tourne l'image pour le portrait, sans
-/// redémarrage. 3 = un quart de tour vers la gauche : à inverser (1) si la
-/// box posée debout montre l'image la tête en bas.
-const portraitQuarterTurns = 3;
+/// redémarrage. 1 = un quart de tour vers la droite : la prise USB-C est
+/// alors en bas à gauche, comme le prévoit le boîtier (avec 3, l'image était
+/// la tête en bas, prise en haut à droite ; vu sur la box le 14/12).
+const portraitQuarterTurns = 1;
 
 /// Racine de l'interface : le carrousel des pages, au thème du jour ou de
 /// la nuit.
