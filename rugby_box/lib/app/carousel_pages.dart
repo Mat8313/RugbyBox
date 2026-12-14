@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/data/current_value.dart';
 import '../features/favorite/presentation/favorite_providers.dart';
 import '../features/live/presentation/live_page.dart';
 import '../features/settings/domain/carousel_settings.dart';
@@ -59,7 +60,7 @@ final carouselSlotsProvider = Provider<List<int>>((ref) {
         switch (competitions[id]) {
           null => 1,
           final competition => switch (standingPools(
-            ref.watch(standingsProvider(competition)).value ?? const [],
+            ref.watch(standingsProvider(competition)).current.value ?? const [],
             favoriteId,
           ).groups.length) {
             0 => 1,

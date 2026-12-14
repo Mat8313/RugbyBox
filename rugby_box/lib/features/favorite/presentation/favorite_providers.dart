@@ -2,6 +2,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/competitions.dart';
+import '../../../core/data/current_value.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/domain/standing_row.dart';
 import '../../../core/ui/club_colors.dart';
@@ -28,6 +29,7 @@ final favoriteMatchProvider = Provider<AsyncValue<Match?>>((ref) {
   final teamId = ref.watch(favoriteTeamIdProvider);
   return ref
       .watch(matchesProvider)
+      .current
       .whenData((matches) => findFavoriteMatch(matches, teamId));
 });
 
@@ -36,7 +38,7 @@ final favoriteMatchProvider = Provider<AsyncValue<Match?>>((ref) {
 /// les jours où il ne joue pas.
 final nextFavoriteMatchProvider = Provider<Match?>((ref) {
   final teamId = ref.watch(favoriteTeamIdProvider);
-  final upcoming = ref.watch(upcomingMatchesProvider).value;
+  final upcoming = ref.watch(upcomingMatchesProvider).current.value;
   return upcoming == null ? null : findFavoriteMatch(upcoming, teamId);
 });
 
@@ -46,6 +48,7 @@ final favoriteStandingProvider = Provider<AsyncValue<StandingRow?>>((ref) {
   final teamId = ref.watch(favoriteTeamIdProvider);
   return ref
       .watch(standingsProvider(top14))
+      .current
       .whenData(
         (rows) => rows.where((row) => row.team.id == teamId).firstOrNull,
       );

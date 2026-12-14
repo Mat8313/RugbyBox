@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/current_value.dart';
 import '../../../core/data/multi_competition.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/time/clock_sync.dart';
@@ -30,6 +31,7 @@ final nextRoundsProvider = Provider<AsyncValue<NextRounds>>((ref) {
   final favoriteId = ref.watch(favoriteTeamIdProvider);
   return ref
       .watch(upcomingMatchesProvider)
+      .current
       .whenData(
         (upcoming) => nextRounds(upcoming, order, favoriteId: favoriteId),
       );

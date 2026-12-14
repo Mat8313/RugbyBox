@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/current_value.dart';
 import '../../../core/data/data_providers.dart';
 import '../../../core/domain/competition.dart';
 import '../../../core/domain/standing_row.dart';
@@ -54,8 +55,8 @@ class StandingsNotifier extends AsyncNotifier<List<StandingRow>> {
 /// les jours qui viennent.
 final standingsCompetitionsProvider = Provider<List<Competition>>((ref) {
   final near = [
-    ...?ref.watch(matchesProvider).value,
-    ...?ref.watch(upcomingMatchesProvider).value,
+    ...?ref.watch(matchesProvider).current.value,
+    ...?ref.watch(upcomingMatchesProvider).current.value,
   ];
   return standingsCompetitions(ref.watch(followedCompetitionsProvider), near);
 });

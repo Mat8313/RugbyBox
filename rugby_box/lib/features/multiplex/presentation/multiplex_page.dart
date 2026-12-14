@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/current_value.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/ui/app_colors.dart';
 import '../../../core/ui/box_palette.dart';
@@ -18,7 +19,7 @@ import '../domain/multiplex_matches.dart';
 /// Les matchs du multiplex (vide hors des créneaux en direct). Le
 /// carrousel n'affiche la page que si la liste n'est pas vide.
 final multiplexProvider = Provider<List<Match>>((ref) {
-  final today = ref.watch(matchesProvider).value ?? const [];
+  final today = ref.watch(matchesProvider).current.value ?? const [];
   return multiplexMatches(today, ref.watch(favoriteTeamIdProvider));
 });
 

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/current_value.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/time/clock_sync.dart';
 import '../../../core/ui/app_colors.dart';
@@ -26,7 +27,7 @@ import 'upcoming_matches_notifier.dart';
 /// garde toute la hauteur et tient sans défiler.
 final matchesTitleProvider = Provider<String>((ref) {
   const today = 'Matchs du jour';
-  if (ref.watch(matchesProvider) case AsyncData(value: [])) {
+  if (ref.watch(matchesProvider).current case AsyncData(value: [])) {
     final rounds = ref.watch(nextRoundsProvider).value?.rounds ?? const [];
     if (rounds.isEmpty) return today;
     if (rounds.length > 1) return 'Prochaines journées';
@@ -43,7 +44,7 @@ class MatchesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final matches = ref.watch(matchesProvider);
+    final matches = ref.watch(matchesProvider).current;
     final favoriteId = ref.watch(favoriteTeamIdProvider);
     final accent = ref.watch(favoriteAccentProvider) ?? AppColors.highlight;
 

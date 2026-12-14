@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/competitions.dart';
+import '../../../core/data/current_value.dart';
 import '../../../core/domain/competition.dart';
 import '../../../core/domain/standing_row.dart';
 import '../../../core/ui/app_colors.dart';
@@ -42,7 +43,7 @@ class StandingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final standings = ref.watch(standingsProvider(competition));
+    final standings = ref.watch(standingsProvider(competition)).current;
     final favoriteId = ref.watch(favoriteTeamIdProvider);
     final accent = ref.watch(favoriteAccentProvider) ?? AppColors.highlight;
     final live = ref.watch(liveStandingsProvider(competition));

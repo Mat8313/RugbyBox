@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/current_value.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/ui/box_palette.dart';
 import '../../../core/ui/centered_message.dart';
@@ -24,7 +25,7 @@ import '../domain/solo_live_matches.dart';
 /// ce losange de dépendances faisait se rafraîchir le provider pendant la
 /// construction des widgets, au retour des réglages (erreur de Flutter).
 final soloLiveProvider = Provider<List<Match>>((ref) {
-  final today = ref.watch(matchesProvider).value ?? const [];
+  final today = ref.watch(matchesProvider).current.value ?? const [];
   final favoriteId = ref.watch(favoriteTeamIdProvider);
   return soloLiveMatches(
     today,
@@ -42,7 +43,7 @@ final soloLiveProvider = Provider<List<Match>>((ref) {
 /// réglages (erreur de Flutter). Un record se compare par valeur : rien ne
 /// bouge tant que les deux réponses restent les mêmes.
 final livePagesProvider = Provider<({bool multiplex, bool live})>((ref) {
-  final today = ref.watch(matchesProvider).value ?? const [];
+  final today = ref.watch(matchesProvider).current.value ?? const [];
   final favoriteId = ref.watch(favoriteTeamIdProvider);
   final multiplex = multiplexMatches(today, favoriteId);
   return (

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rugby_box/core/data/competitions.dart';
@@ -8,11 +10,13 @@ import 'package:rugby_box/core/domain/match.dart';
 import 'package:rugby_box/core/domain/team.dart';
 import 'package:rugby_box/core/time/clock_sync.dart';
 import 'package:rugby_box/core/time/paris_time.dart';
+import 'package:rugby_box/features/favorite/presentation/favorite_providers.dart';
 import 'package:rugby_box/features/fixtures/presentation/upcoming_matches_notifier.dart';
 import 'package:rugby_box/features/settings/domain/settings.dart';
 import 'package:rugby_box/features/settings/presentation/settings_notifier.dart';
 
 import '../../../support/daily_data_source.dart';
+import '../../../support/demo_switch.dart';
 
 void main() {
   group('nextRoundsProvider', _nextRoundsTests);
@@ -40,6 +44,54 @@ void main() {
       },
       standingsFile: 'standings_top14_2027.json',
     );
+  });
+
+  group('fin de la visite guidée', () {
+    test('le prochain match du favori oublie celui de la démo', () async {
+      final gate = Completer<void>();
+      // ESPN : seulement la journée du 12, sans Toulon – Vannes.
+      final espn = DailyDataSource(
+        scoreboardFileByDay: {
+          DateTime.utc(2026, 12, 12): 'scoreboard_top14_2026-09-20.json',
+        },
+        standingsFile: 'standings_top14_2027.json',
+      );
+      final demo = DailyDataSource(
+        // Toulon – Vannes, le favori par défaut joue.
+        scoreboardFileByDay: {
+          DateTime.utc(2026, 12, 13): 'scoreboard_top14_2026-09-26.json',
+        },
+        standingsFile: 'standings_top14_2027.json',
+      );
+      final container = ProviderContainer.test(
+        overrides: [
+          espnDataSourceProvider.overrideWithValue(
+            GatedDataSource(espn, gate.future),
+          ),
+          demoSourcesWhileSwitchedOn(demo),
+          clockProvider.overrideWithValue(() => nowUtc),
+          clockSyncCheckProvider.overrideWithValue(() => true),
+        ],
+      );
+      container.listen(nextFavoriteMatchProvider, (_, _) {});
+      await container.read(upcomingMatchesProvider.future);
+      final demoMatch = container.read(nextFavoriteMatchProvider);
+      expect(demoMatch, isNotNull);
+
+      container.read(demoSwitchProvider.notifier).end();
+      await Future<void>.delayed(Duration.zero);
+
+      // ESPN n'a pas encore répondu : pas de match plutôt que celui de la
+      // démo.
+      expect(container.read(nextFavoriteMatchProvider), isNull);
+
+      gate.complete();
+      await container.read(upcomingMatchesProvider.future);
+      expect(
+        container.read(nextFavoriteMatchProvider)?.id,
+        isNot(demoMatch!.id),
+      );
+    });
   });
 
   group('UpcomingMatchesNotifier', () {

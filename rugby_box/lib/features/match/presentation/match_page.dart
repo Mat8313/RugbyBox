@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/current_value.dart';
 import '../../../core/domain/competition.dart';
 import '../../../core/domain/match.dart';
 import '../../../core/domain/team.dart';
@@ -58,6 +59,7 @@ class _MatchPageState extends ConsumerState<MatchPage> {
     final current =
         ref
             .watch(matchesProvider)
+            .current
             .value
             ?.where((m) => m.id == match.id)
             .firstOrNull ??

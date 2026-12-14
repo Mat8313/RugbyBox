@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/current_value.dart';
 import '../../../core/domain/competition.dart';
 import '../../../core/domain/standing_row.dart';
 import '../../../core/domain/team.dart';
@@ -51,7 +52,7 @@ class _TeamPageState extends ConsumerState<TeamPage> {
   @override
   Widget build(BuildContext context) {
     final palette = BoxPalette.of(context);
-    final standings = ref.watch(standingsProvider(widget.competition));
+    final standings = ref.watch(standingsProvider(widget.competition)).current;
     final rows = standings.value;
     final row = rows?.where((r) => r.team.id == widget.team.id).firstOrNull;
     // Pas au classement (Challenge Cup sans classement chez ESPN) : la

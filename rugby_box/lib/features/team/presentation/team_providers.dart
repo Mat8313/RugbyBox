@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/current_value.dart';
 import '../../../core/domain/match.dart';
 import '../../fixtures/presentation/matches_notifier.dart';
 import '../../fixtures/presentation/upcoming_matches_notifier.dart';
@@ -11,8 +12,8 @@ import '../domain/team_matches.dart';
 /// quand les deux sont là, sinon la première erreur, sinon le chargement.
 /// Pas `whenData` : pendant un réessai, l'erreur se perdrait.
 AsyncValue<(List<Match>, List<Match>)> _todayAndUpcoming(Ref ref) {
-  final today = ref.watch(matchesProvider);
-  final upcoming = ref.watch(upcomingMatchesProvider);
+  final today = ref.watch(matchesProvider).current;
+  final upcoming = ref.watch(upcomingMatchesProvider).current;
   if (today.hasValue && upcoming.hasValue) {
     return AsyncData((today.requireValue, upcoming.requireValue));
   }

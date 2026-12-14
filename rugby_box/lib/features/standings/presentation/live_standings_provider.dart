@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/current_value.dart';
 import '../../../core/domain/competition.dart';
 import '../../../core/domain/match.dart';
 import '../../fixtures/presentation/matches_notifier.dart';
@@ -21,14 +22,15 @@ final liveStandingsProvider = Provider.autoDispose
       if (rule == null) return null;
 
       final playing = [
-        for (final match in ref.watch(matchesProvider).value ?? const <Match>[])
+        for (final match
+            in ref.watch(matchesProvider).current.value ?? const <Match>[])
           if (match.competition.id == competition.id &&
               match.status == MatchStatus.inProgress)
             match,
       ];
       if (playing.isEmpty) return null;
 
-      final table = ref.watch(standingsProvider(competition)).value;
+      final table = ref.watch(standingsProvider(competition)).current.value;
       if (table == null || table.isEmpty) return null;
 
       return applyLiveScores(table, [

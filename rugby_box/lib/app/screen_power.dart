@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/data/current_value.dart';
 import '../core/display/screen_sleep.dart';
 import '../core/domain/match.dart';
 import '../core/time/clock_sync.dart';
@@ -13,6 +14,7 @@ final liveMatchProvider = Provider<bool>(
   (ref) =>
       ref
           .watch(matchesProvider)
+          .current
           .value
           ?.any((match) => match.status == MatchStatus.inProgress) ??
       false,
