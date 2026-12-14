@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rugby_box/core/data/competitions.dart';
 import 'package:rugby_box/core/data/espn/espn_team_names.dart';
@@ -18,6 +20,7 @@ final _now = DateTime.utc(2026, 12, 13, 15, 2);
 
 void main() {
   group('cohérence', _coherenceTests);
+  group('instantané', _snapshotTests);
 
   late DemoEspnDataSource demo;
   late RugbyRepository repository;
@@ -336,6 +339,86 @@ void _coherenceTests() {
     expect(
       [for (final g in form.headToHead) (g.score, g.opponentScore)],
       [(18, 21), (24, 13), (18, 27)],
+    );
+  });
+}
+
+/// Le fichier de référence de [_snapshotTests].
+final _snapshotFile = File('test/features/tutorial/data/demo_snapshot.txt');
+
+/// Tout ce que l'app voit de la démo, passé par les vrais mappers, comparé
+/// à un fichier de référence : un match, un score, un nom ou une heure qui
+/// bouge par erreur fait échouer le test. Une donnée que l'app ne lit pas
+/// n'y est pas, et peut changer librement.
+///
+/// Après un changement voulu de la démo, régénérer le fichier puis relire
+/// son diff :
+///   DEMO_SNAPSHOT=update flutter test test/features/tutorial/data/demo_espn_data_source_test.dart
+void _snapshotTests() {
+  Future<String> snapshot() async {
+    final demo = DemoEspnDataSource(favoriteId: _toulouse, now: () => _now);
+    final repository = RugbyRepository(
+      dataSource: demo,
+      competition: top14,
+      now: () => _now,
+    );
+    final out = StringBuffer();
+    Future<void> summaryOf(String id) async {
+      final summary = await demo.fetchSummary('270559', id);
+      out
+        ..writeln('  fil : ${mapEspnTimeline(summary)}')
+        ..writeln('  compositions : ${mapEspnLineup(summary)}')
+        ..writeln('  forme : ${mapEspnForm(summary)}');
+    }
+
+    Future<void> day(String title, DateTime day) async {
+      out.writeln('== $title');
+      for (final match in await repository.fetchMatches(day)) {
+        out.writeln(match);
+        await summaryOf(match.id);
+      }
+    }
+
+    final today = parisDay(_now);
+    await day('aujourd\'hui', today);
+    await day('journée suivante', today.add(const Duration(days: 7)));
+    out.writeln('== classement');
+    (await repository.fetchStandings(today)).forEach(out.writeln);
+    demo.scoreTry();
+    await day('après l\'essai', today);
+    return out.toString();
+  }
+
+  test('rend exactement les données de référence', () async {
+    final actual = await snapshot();
+    if (Platform.environment['DEMO_SNAPSHOT'] == 'update') {
+      _snapshotFile.writeAsStringSync(actual);
+    }
+    expect(actual, _snapshotFile.readAsStringSync());
+  });
+
+  test('arrondit l\'heure aux 5 minutes du dessous', () async {
+    // 16 h 08 : 16 h 05 (et pas 16 h 06 ni 16 h 08), coup d'envoi du
+    // favori 25 min plus tôt.
+    final at = DateTime.utc(2026, 12, 13, 15, 8);
+    final demo = DemoEspnDataSource(favoriteId: _toulouse, now: () => at);
+    final matches = await RugbyRepository(
+      dataSource: demo,
+      competition: top14,
+      now: () => at,
+    ).fetchMatches(parisDay(at));
+
+    final favorite = matches.firstWhere((m) => m.id == demoFavoriteMatchId);
+    expect(favorite.kickoffUtc, DateTime.utc(2026, 12, 13, 14, 40));
+  });
+
+  test('ne répond que pour le Top 14', () async {
+    final demo = DemoEspnDataSource(favoriteId: _toulouse, now: () => _now);
+
+    expect((await demo.fetchStandings('271937', 2027)).children, isEmpty);
+    expect(
+      (await demo.fetchScoreboard('271937', parisDay(_now))).events,
+      isEmpty,
     );
   });
 }

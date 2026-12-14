@@ -59,7 +59,7 @@ class DemoEspnDataSource implements EspnDataSource, EspnSummarySource {
       // La journée suivante : les 14 clubs, le favori en déplacement.
       _DemoMatch('demo-j2-1', clubs[11], favoriteId, next, _DemoStatus.planned),
       _DemoMatch('demo-j2-2', clubs[0], clubs[12], next, _DemoStatus.planned),
-      for (var i = 0; i < 5; i++)
+      for (final i in _count(5))
         _DemoMatch(
           'demo-j2-${i + 3}',
           clubs[1 + 2 * i],
@@ -218,7 +218,7 @@ class DemoEspnDataSource implements EspnDataSource, EspnSummarySource {
         {
           'team': _teamJson(match.homeId),
           'events': [
-            for (var year = 1; year <= 3; year++)
+            for (final year in _count(3, from: 1))
               _pastGameJson(
                 date: match.kickoffUtc.subtract(Duration(days: 365 * year)),
                 homeId: year.isOdd ? match.awayId : match.homeId,
@@ -335,7 +335,7 @@ class DemoEspnDataSource implements EspnDataSource, EspnSummarySource {
     'homeAway': side,
     'team': _teamJson(teamId),
     'roster': [
-      for (var number = 1; number <= 23; number++)
+      for (final number in _count(23, from: 1))
         {
           'jersey': '$number',
           'athlete': {
@@ -370,7 +370,7 @@ class DemoEspnDataSource implements EspnDataSource, EspnSummarySource {
     return {
       'team': _teamJson(teamId),
       'events': [
-        for (var week = 1; week <= 5; week++)
+        for (final week in _count(5, from: 1))
           () {
             final opponent = opponents[(offset + week) % opponents.length];
             final atHome = week.isOdd;
@@ -475,3 +475,10 @@ class const _DemoMatch(
   final DateTime kickoffUtc,
   final _DemoStatus status,
 );
+
+/// Les [count] entiers qui suivent [from], dans l'ordre. Plutôt qu'une
+/// boucle `for (var i = …; i++)` : une suite toujours finie, qu'aucune
+/// mutation ne change en liste sans fin (un `i--` faisait exploser la
+/// mémoire des tests de mutation).
+Iterable<int> _count(int count, {int from = 0}) =>
+    Iterable.generate(count, (i) => from + i);
