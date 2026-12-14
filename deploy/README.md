@@ -192,6 +192,29 @@ ssh -t rugby@rugbybox.local "sudo systemctl start rugbybox-updater"    # tout de
 ssh rugby@rugbybox.local "journalctl -u rugbybox-updater"           # ce qu'il a fait
 ```
 
+### Surveillance à distance (facultative)
+
+Après chaque passage, l'updater peut prévenir :
+
+- **ntfy** (appli gratuite sur le téléphone, abonnée au sujet) : une
+  notification quand une version est installée, annulée, ou en échec ;
+  rien les jours sans nouveauté ;
+- **healthchecks.io** (compte gratuit, période 1 jour, grâce 6 h) : un ping
+  à chaque passage, `/fail` en cas de problème. Une box éteinte ou sans
+  réseau ne pingue plus : healthchecks prévient au bout d'un jour.
+
+Les deux se règlent dans un fichier **propre à la box**, jamais dans le
+dépôt (le sujet ntfy est public : qui le devine lit les nouvelles). Le
+dossier est sur `/data`, il survit à la lecture seule :
+
+```powershell
+ssh -t rugby@rugbybox.local "printf 'RUGBYBOX_NTFY_TOPIC=rugbybox-%s\nRUGBYBOX_HEALTHCHECK_URL=https://hc-ping.com/<uuid>\n' `$(openssl rand -hex 12) | sudo tee /var/lib/rugbybox-updater/surveillance.env"
+ssh -t rugby@rugbybox.local "sudo systemctl start rugbybox-updater"   # un passage pour essayer
+```
+
+Sujet tiré au hasard : le lire avec `cat` pour s'y abonner dans ntfy.
+Rien de personnel dedans ; prévenir la personne qui reçoit la box.
+
 ### Avec `deploy.ps1`
 
 Une version posée à la main (dossier `20261210-…`, pas un tag `v…`)

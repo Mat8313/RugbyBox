@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:rugbybox_updater/src/config.dart';
 import 'package:rugbybox_updater/src/github_releases.dart';
+import 'package:rugbybox_updater/src/monitoring.dart';
 import 'package:rugbybox_updater/src/release_store.dart';
 import 'package:rugbybox_updater/src/system.dart';
 import 'package:rugbybox_updater/src/updater.dart';
@@ -16,9 +17,10 @@ Future<void> main(List<String> arguments) async {
   final client = http.Client();
   try {
     final heartbeat = FileHeartbeat(File(config.heartbeatFile));
+    final store = ReleaseStore(Directory(config.installRoot));
     final outcome = await Updater(
       source: GitHubReleases(client, repository: config.repository),
-      store: ReleaseStore(Directory(config.installRoot)),
+      store: store,
       extractor: const TarExtractor(),
       app: SystemdApp(),
       heartbeat: heartbeat,
@@ -26,6 +28,11 @@ Future<void> main(List<String> arguments) async {
       force: arguments.contains('--force'),
     ).run();
     exitCode = exitCodeFor(outcome);
+    // Après le passage : la version active est celle qu'on annonce.
+    await Monitor.fromConfig(
+      client,
+      config,
+    ).report(outcome, store.currentTag());
   } finally {
     client.close();
   }

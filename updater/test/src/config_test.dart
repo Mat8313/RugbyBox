@@ -30,6 +30,36 @@ void main() {
       expect(config.badTagsFile, '/var/lib/maj/mauvaises_versions.txt');
     });
 
+    test('surveillance éteinte par défaut', () {
+      final config = UpdaterConfig.fromEnvironment({});
+
+      expect(config.ntfyServer, 'https://ntfy.sh');
+      expect(config.ntfyTopic, isNull);
+      expect(config.healthcheckUrl, isNull);
+    });
+
+    test('surveillance allumée par variables', () {
+      final config = UpdaterConfig.fromEnvironment({
+        'RUGBYBOX_NTFY_SERVER': 'https://ntfy.exemple.fr',
+        'RUGBYBOX_NTFY_TOPIC': 'rugbybox-a1b2c3',
+        'RUGBYBOX_HEALTHCHECK_URL': 'https://hc-ping.com/uuid',
+      });
+
+      expect(config.ntfyServer, 'https://ntfy.exemple.fr');
+      expect(config.ntfyTopic, 'rugbybox-a1b2c3');
+      expect(config.healthcheckUrl, 'https://hc-ping.com/uuid');
+    });
+
+    test('une variable de surveillance vide compte pour absente', () {
+      final config = UpdaterConfig.fromEnvironment({
+        'RUGBYBOX_NTFY_TOPIC': '',
+        'RUGBYBOX_HEALTHCHECK_URL': '',
+      });
+
+      expect(config.ntfyTopic, isNull);
+      expect(config.healthcheckUrl, isNull);
+    });
+
     test('ignore une variable vide', () {
       final config = UpdaterConfig.fromEnvironment({
         'RUGBYBOX_REPOSITORY': '',
