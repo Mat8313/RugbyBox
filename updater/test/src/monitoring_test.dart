@@ -71,6 +71,7 @@ void main() {
       String? ntfyTopic = 'rugbybox-a1b2c3',
       String? healthcheckUrl = 'https://hc-ping.com/uuid',
       int status = 200,
+      String body = '',
       bool throws = false,
     }) {
       requests = [];
@@ -79,7 +80,7 @@ void main() {
         MockClient((request) async {
           requests.add(request);
           if (throws) throw http.ClientException('réseau coupé');
-          return http.Response('', status);
+          return http.Response(body, status);
         }),
         ntfyServer: 'https://ntfy.sh',
         ntfyTopic: ntfyTopic,
@@ -165,10 +166,37 @@ void main() {
       expect(logs, ['ntfy a répondu 429', 'healthchecks a répondu 429']);
     });
 
-    test('tout va bien : rien dans le journal', () async {
-      final monitor = monitorWith();
+    test('une notification envoyée est notée, avec son id ntfy', () async {
+      final monitor = monitorWith(
+        healthcheckUrl: null,
+        body: '{"id":"Ub4ZJtXxVV9Y","event":"message"}',
+      );
 
       await monitor.report(UpdateOutcome.installed, 'v0.2.5');
+
+      expect(logs, ['ntfy : notification envoyée (id Ub4ZJtXxVV9Y)']);
+    });
+
+    test('réponse de ntfy illisible : envoi noté quand même', () async {
+      final monitor = monitorWith(healthcheckUrl: null, body: 'OK');
+
+      await monitor.report(UpdateOutcome.installed, 'v0.2.5');
+
+      expect(logs, ['ntfy : notification envoyée']);
+    });
+
+    test('réponse JSON sans id : envoi noté sans id', () async {
+      final monitor = monitorWith(healthcheckUrl: null, body: '{"id":42}');
+
+      await monitor.report(UpdateOutcome.installed, 'v0.2.5');
+
+      expect(logs, ['ntfy : notification envoyée']);
+    });
+
+    test('signal de vie qui passe : rien dans le journal', () async {
+      final monitor = monitorWith(ntfyTopic: null);
+
+      await monitor.report(UpdateOutcome.upToDate, 'v0.2.5');
 
       expect(logs, isEmpty);
     });

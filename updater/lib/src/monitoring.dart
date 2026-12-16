@@ -86,7 +86,7 @@ class Monitor {
     if (notice != null && topic != null) {
       // En JSON à la racine : les en-têtes HTTP (`Title:`) ne passent pas
       // les accents.
-      await _send(
+      final sent = await _send(
         'ntfy',
         () => client.post(
           Uri.parse(ntfyServer),
@@ -99,6 +99,9 @@ class Monitor {
           }),
         ),
       );
+      // Un 200 prouve seulement que ntfy.sh a pris le message : l'id permet
+      // de le retrouver ensuite dans l'historique de l'appli du téléphone.
+      if (sent != null) log(_sentLine(sent.body));
     }
 
     final ping = healthcheckUrl;
@@ -111,17 +114,31 @@ class Monitor {
     }
   }
 
-  Future<void> _send(
+  /// La réponse si le service l'a acceptée (200), sinon `null` après avoir
+  /// noté pourquoi.
+  Future<http.Response?> _send(
     String service,
     Future<http.Response> Function() request,
   ) async {
     try {
       final response = await request();
-      if (response.statusCode != 200) {
-        log('$service a répondu ${response.statusCode}');
-      }
+      if (response.statusCode == 200) return response;
+      log('$service a répondu ${response.statusCode}');
     } on Exception catch (error) {
       log('$service injoignable : $error');
     }
+    return null;
+  }
+
+  static String _sentLine(String body) {
+    const line = 'ntfy : notification envoyée';
+    try {
+      if (jsonDecode(body) case {'id': final String id}) {
+        return '$line (id $id)';
+      }
+    } on FormatException {
+      // Réponse illisible : l'envoi a réussi quand même.
+    }
+    return line;
   }
 }
