@@ -32,10 +32,17 @@ class const CachingEspnDataSource({
     final name = cachedStandingsName(leagueId, season);
     try {
       final fresh = await inner.fetchStandings(leagueId, season);
-      // Une réponse sans équipe (saison pas encore publiée) n'écrase pas un
-      // bon classement : on la rend quand même, le repository tranche.
-      if (collectEspnTeamIds(fresh).isNotEmpty) await _save(name, fresh);
-      return fresh;
+      if (collectEspnTeamIds(fresh).isNotEmpty) {
+        await _save(name, fresh);
+        return fresh;
+      }
+      // Sans équipe : saison pas encore publiée, ou ESPN qui ne publie plus
+      // (vu le 19/12). Le bon classement gardé passe avant ; sans lui, on
+      // rend la réponse vide et le repository tranche.
+      final saved = await _load(name);
+      if (saved == null) return fresh;
+      _log.info('ESPN rend un classement $season vide : relu sur la carte');
+      return saved;
     } on Exception {
       final saved = await _load(name);
       if (saved == null) rethrow;

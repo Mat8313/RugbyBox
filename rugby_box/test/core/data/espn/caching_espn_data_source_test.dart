@@ -125,6 +125,18 @@ void main() {
       },
     );
 
+    test('ressort le classement gardé quand ESPN répond sans équipe', () async {
+      // Vu le 19/12 : ESPN répond 200, mais `children[].standings` a
+      // disparu. Sans ça, une box redémarrée n'a plus de classement.
+      await caching.fetchStandings('270559', 2027);
+      source.standings = empty;
+      final restarted = CachingEspnDataSource(inner: source, store: store);
+
+      final standings = await restarted.fetchStandings('270559', 2027);
+
+      expect(collectEspnTeamIds(standings), collectEspnTeamIds(top14));
+    });
+
     test(
       'rend quand même la réponse sans équipe : le repository tranche',
       () async {
@@ -180,6 +192,17 @@ void main() {
 
       expect(records.single.level, Level.INFO);
       expect(records.single.loggerName, 'CachingEspnDataSource');
+      expect(records.single.message, contains('2027'));
+    });
+
+    test('note, en info, un classement vide remplacé par la carte', () async {
+      await caching.fetchStandings('270559', 2027);
+      source.standings = empty;
+
+      await caching.fetchStandings('270559', 2027);
+
+      expect(records.single.level, Level.INFO);
+      expect(records.single.message, contains('vide'));
       expect(records.single.message, contains('2027'));
     });
 

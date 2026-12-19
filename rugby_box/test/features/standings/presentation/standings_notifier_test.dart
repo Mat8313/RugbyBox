@@ -1,12 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rugby_box/core/data/data_providers.dart';
+import 'package:rugby_box/core/data/espn/caching_espn_data_source.dart';
 import 'package:rugby_box/core/data/espn/espn_data_source.dart';
 import 'package:rugby_box/core/data/espn/espn_dtos.dart';
 import 'package:rugby_box/core/domain/standing_row.dart';
+import 'package:rugby_box/core/storage/json_store.dart';
 import 'package:rugby_box/features/fixtures/presentation/matches_notifier.dart';
 import 'package:rugby_box/features/standings/presentation/standings_notifier.dart';
+import 'package:rugby_box/features/tutorial/data/demo_espn_data_source.dart';
 
+import '../../../support/demo_switch.dart';
 import '../../../support/fixture_data_source.dart';
 
 /// Fausse source dont on peut couper le scoreboard en cours de test.
@@ -17,6 +21,7 @@ class _SwitchableSource implements EspnDataSource {
   );
 
   bool scoreboardDown = false;
+  bool standingsDown = false;
 
   @override
   Future<EspnScoreboardDto> fetchScoreboard(String leagueId, DateTime day) {
@@ -25,8 +30,10 @@ class _SwitchableSource implements EspnDataSource {
   }
 
   @override
-  Future<EspnStandingsDto> fetchStandings(String leagueId, int season) =>
-      _fixtures.fetchStandings(leagueId, season);
+  Future<EspnStandingsDto> fetchStandings(String leagueId, int season) {
+    if (standingsDown) throw Exception('ESPN injoignable');
+    return _fixtures.fetchStandings(leagueId, season);
+  }
 }
 
 void main() {
@@ -97,4 +104,59 @@ void main() {
       expect(container.read(standingsProvider(top14)).value, hasLength(14));
     });
   });
+
+  group('StandingsNotifier, réessai', () {
+    test('garde le classement d’une même source pendant un réessai', () async {
+      source.standingsDown = true;
+
+      container.invalidate(standingsProvider(top14));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      // Rien n'a changé de source : le dernier classement reste le bon.
+      expect(container.read(standingsProvider(top14)).value, hasLength(14));
+    });
+  });
+
+  group('StandingsNotifier, fin de la visite', () {
+    test('reprend le classement de la carte quand ESPN le rend vide', () async {
+      // Vu le 19/12 : ESPN rendait un classement vide, et la page a gardé
+      // celui de la visite guidée (Toulon 3e). Le vrai, gardé sur la
+      // carte, met Toulon 12e.
+      final store = MemoryJsonStore();
+      await store.write(
+        cachedStandingsName('270559', 2027),
+        await readEspnFixture('standings_top14_2027.json'),
+      );
+      final visit = ProviderContainer.test(
+        overrides: [
+          espnDataSourceProvider.overrideWithValue(
+            CachingEspnDataSource(inner: _EmptyStandingsSource(), store: store),
+          ),
+          demoSourcesWhileSwitchedOn(
+            DemoEspnDataSource(favoriteId: '25986', now: DateTime.now),
+          ),
+        ],
+      );
+      visit.listen(standingsProvider(top14), (_, _) {});
+      int toulonRank() => visit
+          .read(standingsProvider(top14))
+          .requireValue
+          .firstWhere((row) => row.team.id == '25986')
+          .rank;
+      await visit.read(standingsProvider(top14).future);
+      expect(toulonRank(), 3, reason: 'la démo');
+
+      visit.read(demoSwitchProvider.notifier).end();
+      await visit.read(standingsProvider(top14).future);
+
+      expect(toulonRank(), 12);
+    });
+  });
+}
+
+/// ESPN depuis le 16/12 : des matchs, mais un classement sans équipe.
+class _EmptyStandingsSource extends _SwitchableSource {
+  @override
+  Future<EspnStandingsDto> fetchStandings(String leagueId, int season) async =>
+      const EspnStandingsDto(children: []);
 }
